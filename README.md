@@ -8,6 +8,18 @@
 
 ## Установка
 
+**AppImage для Ubuntu 26.04+ (x86_64).** Скачайте `.AppImage` и `.AppImage.sha256` со страницы [релизов](https://github.com/intercontinentalmassacre/liquid-slicer-public/releases/latest). В каталоге с файлами выполните:
+
+```sh
+sha256sum -c Liquid-Slicer-*.AppImage.sha256
+chmod +x Liquid-Slicer-*.AppImage
+./Liquid-Slicer-*.AppImage
+```
+
+Python, модули импорта и движок входят в образ. Системные библиотеки интерфейса: `sudo apt install libgtk-4-1 libadwaita-1-0 libwebkitgtk-6.0-4`. Если FUSE недоступен, запустите `./Liquid-Slicer-*.AppImage --appimage-extract-and-run`. Чтобы вызвать движок без окна, добавьте `--engine --help`.
+
+GitHub Actions проверяет изменения в `main` и pull request, собирает AppImage и тестирует его в Xvfb. При отправке тега `vX.Y.Z`, совпадающего с версией в `Cargo.toml`, после успешной проверки публикуются образ и SHA-256.
+
 **Ubuntu.** Понадобятся Rust с Cargo, `curl`, `python3-venv`, `python3-gi`, `python3-cairo`, `gir1.2-gtk-4.0`, `gir1.2-adw-1` с libadwaita 1.7 или новее и `gir1.2-webkit-6.0`. Установщик соберёт движок, загрузит зависимости Python и добавит Liquid Slicer в меню приложений.
 
 ```sh

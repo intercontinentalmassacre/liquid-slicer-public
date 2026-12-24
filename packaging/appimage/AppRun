@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+root=$(dirname "$(readlink -f "$0")")
+app="$root/usr/lib/liquid-slicer"
+case "${1-}" in
+    --version) exec "$app/liquid-slicer-engine" --version ;;
+    --engine) shift; exec "$app/liquid-slicer-engine" "$@" ;;
+esac
+export GI_TYPELIB_PATH="$root/usr/lib/typelibs${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+export XDG_DATA_DIRS="$root/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec "$root/usr/bin/python3.14" -I -S -B "$root/usr/lib/launch.py" "$@"

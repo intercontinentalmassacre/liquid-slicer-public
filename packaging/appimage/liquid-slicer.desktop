@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Liquid Slicer
+Comment=Prepare resin prints and inspect layer masks
+Comment[ru]=Подготовка моделей для фотополимерной печати
+Exec=liquid-slicer %F
+Icon=liquid-slicer
+Terminal=false
+Categories=Graphics;3DGraphics;
+StartupWMClass=liquid-slicer
+MimeType=application/x-liquid-slicer-project;application/x-liquid-slicer-ctb;model/stl;model/obj;model/step;model/iges;model/vnd.3dm;model/3mf;
