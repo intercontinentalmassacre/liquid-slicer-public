@@ -1,0 +1,31 @@
+[package]
+name = "liquid-slicer-engine"
+version = "0.4.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[dependencies]
+aes = "0.8"
+anyhow = "1"
+boolmesh = "0.2.2"
+cbc = "0.1"
+chrono = { version = "0.4.42", default-features = false, features = ["now", "std"] }
+clap = { version = "4", features = ["derive"] }
+goo = "0.1.1"
+gif = "0.13"
+getrandom = "0.4"
+md-5 = "0.10"
+parry3d-f64 = "0.17.6"
+png = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+spade = "2.15"
+stl_io = "0.8"
+tempfile = "3"
+zip = { version = "2", default-features = false }
+i_overlay = "9.2.0"
+mqttbytes = "0.6"
+bytes = "1"
+tiny_http = "0.12"
+if-addrs = "0.15"

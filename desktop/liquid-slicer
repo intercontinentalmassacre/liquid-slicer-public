@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+app="$HOME/.local/opt/liquid-slicer"
+exec "$app/host-venv/bin/python" "$app/liquid_slicer.py" "$@"

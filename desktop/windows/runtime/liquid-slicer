@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+
+app=/opt/liquid-slicer
+if [ -n "${LIQUID_SLICER_OUTPUT_DIR:-}" ]; then
+    documents=$(dirname -- "$LIQUID_SLICER_OUTPUT_DIR")
+    if [ -d "$documents" ] && [ ! -e "$HOME/Documents" ] && [ ! -L "$HOME/Documents" ]; then
+        ln -sT -- "$documents" "$HOME/Documents" || [ -L "$HOME/Documents" ]
+    fi
+fi
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    set -- dbus-run-session -- "$app/host-venv/bin/python" "$app/liquid_slicer.py" "$@"
+else
+    set -- "$app/host-venv/bin/python" "$app/liquid_slicer.py" "$@"
+fi
+exec "$@"

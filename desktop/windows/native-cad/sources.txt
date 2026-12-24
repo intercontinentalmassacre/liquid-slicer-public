@@ -1,0 +1,8 @@
+cda80a9b1e75c0f1b4f9872ca1b417f0d19bce32facc811aea9180e70fad5fb9 https://www.python.org/ftp/python/3.14.4/python-3.14.4-embed-amd64.zip
+b89abd140fb84e27914535d116ffac2bd98bbf14f59436f2cbca0fdda6bf8b86 https://files.pythonhosted.org/packages/c2/8c/3c2968a30f8f49edb24834eb7d93016b1f7f99ff2b6a063e07767dffed13/cascadio-0.1.1-cp312-abi3-win_amd64.whl
+246d595018e84642beaa77296bbaf0aa36257843895344f1387b6b956bb274f9 https://files.pythonhosted.org/packages/4f/78/4c1e7bd67f31b8c3bf1313fd9223b105874828ad8100539cabac525157ca/cadquery_ocp_novtk-8.0.1.1.0-cp314-cp314-win_amd64.whl
+98c71bb60cfb651afe179b134ab88580fd75384fce0cc6d633f727002cd18abd https://files.pythonhosted.org/packages/13/5e/29c3d8c4b290dee82387468a33ac06c663518a167963cdb9ff48e6bbd8f9/cadquery_ocp_proxy-8.0.1.1.0-py3-none-any.whl
+532c438aff6fca309c85dec61f6f280e9e85ef1a3dd18510c813476c7a7d48d6 https://files.pythonhosted.org/packages/17/62/8beb8872b548f2b01b05c94ebcc391269febf5ea7e1e84096f5aef2fe8d0/rhino3dm-8.35.0-cp314-cp314-win_amd64.whl
+31b2c71ebf28c644eada03459653ee18e4f9571a4f677569a7dc9658d7d1672a https://files.pythonhosted.org/packages/7b/7f/e6ec80f6e3cecf6e0e421f14f6befdca57fafcd38907e5ce0c5bf5ea3927/manifold3d-3.5.5-cp314-cp314-win_amd64.whl
+2ca144f15135b6212a5c47b1e2aeca6e412f102f95a2d5d88d8aec77eb255de3 https://files.pythonhosted.org/packages/52/9a/e1e512ebc948d5b9dd33b08736760f0ebbed2848fd4eda1f553088a6dcee/numpy-2.5.4-cp314-cp314-win_amd64.whl
+b5b5afa63c5272345f2858f7676bc8c217dc8a89f4fadf6193fe10a81b5ff2aa https://files.pythonhosted.org/packages/05/98/716a473cfb24750858ddd5d14e6527539dd206583a46408d08eeb2844a75/trimesh-4.12.2-py3-none-any.whl

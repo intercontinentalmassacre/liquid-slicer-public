@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-liquid-slicer-project">
+    <comment>Liquid Slicer project</comment>
+    <comment xml:lang="ru">Проект Liquid Slicer</comment>
+    <glob pattern="*.liquid"/>
+  </mime-type>
+  <mime-type type="application/x-liquid-slicer-model">
+    <comment>Editable Liquid Slicer model</comment>
+    <comment xml:lang="ru">Редактируемая модель Liquid Slicer</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.liquidmodel"/>
+  </mime-type>
+  <mime-type type="model/step">
+    <comment>STEP CAD model</comment>
+    <comment xml:lang="ru">CAD-модель STEP</comment>
+    <glob pattern="*.step"/>
+    <glob pattern="*.stp"/>
+    <magic priority="60">
+      <match type="string" value="ISO-10303-21;" offset="0"/>
+    </magic>
+  </mime-type>
+  <mime-type type="model/vnd.3dm">
+    <comment>Rhino 3D model</comment>
+    <glob pattern="*.3dm"/>
+  </mime-type>
+</mime-info>

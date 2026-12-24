@@ -1,0 +1,402 @@
+{
+  "packages": {
+    "mingw-w64-ucrt-x86_64-adwaita-icon-theme": {
+      "sha256": "27323f39c04761d94b882ad012dd4a78eccc0efe4e0d8d5a28786a5eec6bdc4c",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-adwaita-icon-theme-51.0-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-adwaita-icon-theme-legacy": {
+      "sha256": "f365c5724a7829e5cc52f131cd664f0391f996cf456bc7da6196e4cc5ce82903",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-adwaita-icon-theme-legacy-46.2-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-brotli": {
+      "sha256": "e3257d4303fc0aca4c64f702d4c8cd766a321351c5e61927631c30bfdf2e7536",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-brotli-1.2.1-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-bzip2": {
+      "sha256": "f03a2174034ddd2d96cecd34f617c5f8e2ef86c812b8d2bb3b8875257f2c8bfa",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-bzip2-1.0.8-4-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-cairo": {
+      "sha256": "021c0a4d1df463d08d0cac170818a7cbaccaa5b09ac6edc7948e461cb5a46e85",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-cairo-1.18.6-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-cc-libs": {
+      "sha256": "bf7dea230d49527d4634cb959a9e500b0f15f44e8ccfc690b99cba2299f17797",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-cc-libs-16.2.0-7-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-clipper2": {
+      "sha256": "9ca30ab553829f95be51a0c21cf07719eca362a65bac2ae2ec59e61053c6be05",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-clipper2-2.0.1-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-directx-headers": {
+      "sha256": "e3524c39e8b0ead83f336e67b7b1b520fdcb801c6eb9c6134cbdbd196d67deb8",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-directx-headers-1~1.619.5-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-directxmath": {
+      "sha256": "c01486e96a024a7366d3ceadf5b8b8263d50c7d7a02343abdd43c47200cd223e",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-directxmath-3.20.b-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-egl-headers": {
+      "sha256": "29743159048cf216f75d0dc3eb3e0a04a07515db17d839803e54b060f5aeb0b3",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-egl-headers-1.5.r284.3ae2b7c-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-expat": {
+      "sha256": "7bdbb4069fa5540252e03dd91e4914278d1f3735514da7adf45396fba071e7a7",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-expat-2.11.0-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-fontconfig": {
+      "sha256": "27e97626d0c9198f4967a8256c98f3ed4f46ec82956dc671cbc2c1de631e45de",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-fontconfig-2.18.4-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-freetype": {
+      "sha256": "a9a691f71d1a553099c54ca666e611abfb2b4ff08dae24f2a5af72e22a7e5feb",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-freetype-2.15.0-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-fribidi": {
+      "sha256": "4837d3626349c617aaa2db3d116f9b7ea208b11644f507a6a83eab36bb3ac920",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-fribidi-1.0.18-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-gdk-pixbuf2": {
+      "sha256": "aacfe4bdf635b1ad5bd50ffe9b106f9256e5aee567aec37d4fabe142a0353419",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gdk-pixbuf2-2.44.8-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-gettext-runtime": {
+      "sha256": "ba693dda4ac375af76ce481ff3a6e7481286546cc7dc6d56c7021dae34084157",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gettext-runtime-1.0-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-giflib": {
+      "sha256": "13454826342505ddff8f38e2646bb1ce70ad3356778a8a0142815e6e4ac2ec4e",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-giflib-6.1.3-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-gles-headers": {
+      "sha256": "066007a50bd08f062b5494f2c4811a219e1a65f4ecdce2beb453f6d9d8b92098",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gles-headers-3.2.r1065.7fc154c-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-glib2": {
+      "sha256": "51720bfc2261b28e0a1477f679ffdf10fb3791cc06ba6198ab2dcc4bc2d2ff24",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-glib2-2.90.2-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-gmp": {
+      "sha256": "e82a75968a556484a50084578238a84eb60fb93e34986fd6695c537975bd39ea",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gmp-6.3.0-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-gnutls": {
+      "sha256": "830c3dad6434b2a68a13178474761df8e417f53c43e0101fe110057246240460",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gnutls-3.8.14-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-gobject-introspection-runtime": {
+      "sha256": "d33a35499bf5be2e9b28afcc368232e3c5d11bdb07d8832e6814e448c05da476",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gobject-introspection-runtime-1.86.0-4-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-graphene": {
+      "sha256": "4ae49208acf49de84f2abbe9555c2d22f51ab52c1509f5ac8bb5ce7fcaf07d57",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-graphene-1.10.8-3-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-graphite2": {
+      "sha256": "34ca1f88bff10ef182a6b1c8e5622d5029f13b05748e361af13b552b422ea849",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-graphite2-1.3.15-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-gst-plugins-bad-libs": {
+      "sha256": "26dfb6844f0871fd9927eb2ddafb04964cc2fccfec2993c713c7950557dc6aea",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gst-plugins-bad-libs-1.28.9-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-gst-plugins-base": {
+      "sha256": "9418fdedcfd4c10a0ab7d76e8e4feb4cc6eb655743112734af19a06dfb3c7b14",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gst-plugins-base-1.28.9-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-gstreamer": {
+      "sha256": "6bed23fb42240048523179c55f254aab1cab196c39cab013e08d7526673a131a",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gstreamer-1.28.9-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-gtk-update-icon-cache": {
+      "sha256": "eedfe01d226496699b95b065b3ec2a4fb3c51979b2fd649541a560d1f949ae18",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gtk-update-icon-cache-3.24.52-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-gtk4": {
+      "sha256": "05dbb7a04086575c8b8cb3d67d6a1b5eafcdf452fa432907804eaf7fdc1be6fd",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gtk4-4.24.2-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-harfbuzz": {
+      "sha256": "29ca84c7445d2a485fe46b3c1bae0b1d26edbcb989da637ed5584b757bc6ab01",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-harfbuzz-15.2.0-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-hicolor-icon-theme": {
+      "sha256": "1ef00d7c034935a479f951a36a7b0e17cfdc482765e860924061b98e6948340c",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-hicolor-icon-theme-0.18-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-hwloc": {
+      "sha256": "5a55dcbebfc63268761b5c1263e36257b40ebc557ec47db0441954de20cfd7b5",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-hwloc-2.16.0-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-iso-codes": {
+      "sha256": "4e510fda4d64bcadf7d79d76f02f7080e016bf37759b0a5fe5b2e65553e49785",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-iso-codes-4.20.1-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-jbigkit": {
+      "sha256": "9e237d1041350e7436294cfa13d4bd3d1606d1f2a32ade2eb2958b4d4e79b7ad",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-jbigkit-2.1-6-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-json-glib": {
+      "sha256": "3b07443be79b7be8062f085d4453161fc71441700494a393807f76c0abda2fc6",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-json-glib-1.10.8-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-lerc": {
+      "sha256": "c0afbf4832488d67030c6f313349cd814946c9a7bc3ae9fd54524825c9ca055d",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-lerc-4.1.1-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libadwaita": {
+      "sha256": "1e14c2dfa753680d0b3c35fd2f8db147f06144a748d44bf5ac6e77da7efc9ebd",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libadwaita-1.10.0-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libdatrie": {
+      "sha256": "ea92777801ad325278193a362967540752ae37035016df2f6bcee2d89928a195",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libdatrie-0.2.14-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libdeflate": {
+      "sha256": "eb22af2c0fa5c4873073fbc5f3741cc153a494d9e39fbadf33f0d8983f69bbe4",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libdeflate-1.27-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libepoxy": {
+      "sha256": "c6c6994e8ec49071f06cc1fae475406bdf17603d4687ad0bcac2e11078cfd7c8",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libepoxy-1.5.10-7-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libffi": {
+      "sha256": "98ed8f3a3b94bae0cd011bb8fbc640dc0549e5d3f42091c153850b218f4e1e96",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libffi-3.8.2-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libgcc": {
+      "sha256": "bc0ae31c582e0847964b4c8c4b55bb2404a9b7ddce7ebf0b176b6693b76e0c62",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libgcc-16.2.0-7-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libgfortran": {
+      "sha256": "0546991e54fbcb42e2da8183d2929517f4b24f6e2f8c8f29dba4bc38bc91fbac",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libgfortran-16.2.0-7-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libgomp": {
+      "sha256": "ca3c10421830f19247c701bec9a2ac8f3d6514685c8c9d1733fd5c89fa2da3ef",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libgomp-16.2.0-7-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libiconv": {
+      "sha256": "8a45dc317a285a036bddd79e01505d67b79e44ff49fc3f6e7177a5ea98d098cf",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libiconv-1.19.1-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libidn2": {
+      "sha256": "64d0be239a20c841919f5f3d085c77cb9c631e4ecbfcfb14ba7ca668b5026ebc",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libidn2-2.3.8-5-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libjpeg-turbo": {
+      "sha256": "8eed77c1e0d6de7f8822687f7b1dfa32cda09394806ef67b23399e63de1a92a6",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libjpeg-turbo-3.2.1-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libltdl": {
+      "sha256": "a46e34577b8b66cb622abea51f4da46fafb963552efeb4c7918d7a5e68a7a044",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libltdl-2.6.2-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libnice": {
+      "sha256": "081b7c4efd7b413c458ab9e476eff7dfd10800fbcb70ca04c5b16a0da58c06db",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libnice-0.1.24-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libogg": {
+      "sha256": "110a34239e8f122da15e041b2601e2f3c6d4c909d738bdf978700601e0f64449",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libogg-1.3.6-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libpng": {
+      "sha256": "6cc296f5029220e1a226c4bc50294212b20ab8fcabeb00b5a002667f4a882edc",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libpng-1.6.59-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libquadmath": {
+      "sha256": "3ad7b841a0579da5462a6f82c773a2fe9ef4b7cfb5ba98474ad9a32365b5a508",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libquadmath-16.2.0-7-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-librsvg": {
+      "sha256": "a47e66bf8df578990ba4421bb7234e525f32739ede1473323425a62066ce7fe8",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-librsvg-2.63.4-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libstdc++": {
+      "sha256": "4dd4b216b0e92ffa160127dd50620372609e98cb219ff1c5dcb9b3fbfe153253",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libstdc++-16.2.0-7-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libsystre": {
+      "sha256": "62f564b1395d4862db1599b77f6588c32de5c80936845751cf369b31eee1560b",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libsystre-1.0.2-3-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libtasn1": {
+      "sha256": "3aebc3458de49f6c8bc22aabcc9f8eddec643d8d01bd56f683aa1074b0998f6f",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libtasn1-4.21.0-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libthai": {
+      "sha256": "c90ebbca3e7b4c34f4b3ffa501ba8d00cdaf6340cff7db3c46d79d5e01ef207c",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libthai-0.1.30-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libtheora": {
+      "sha256": "c02d4c2dd88103e1689e4b873b1d1b0f8550378717dcee1a6044f9986b8f99a5",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libtheora-1.2.0-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libtiff": {
+      "sha256": "258e08a91e6b1703d41730ffe6080c2a40968fe90896b45716c1b41042775076",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libtiff-4.7.2-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libtre": {
+      "sha256": "d50f22545c50d7c0cd584474bba83f0c7a2cd8aab1aed1ad6c1f9c6452f3c4fc",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libtre-0.9.0-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libunistring": {
+      "sha256": "4e95c884bba699a77973645ea39a106708c68011e40d793088a72e58ebbc25f5",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libunistring-1.5-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libva": {
+      "sha256": "bd3c2aabe37534f17aaa11a5d846034b56b6890767abcbfb2e8c3fd9153a1a6f",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libva-2.24.1-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libvorbis": {
+      "sha256": "d013d2c7489b175299f9ea8bd9b70cf456337943b0f13e6eb470beb6c3fc251f",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libvorbis-1.3.7-3-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libwebp": {
+      "sha256": "34ff8396c403d484c8777ad49ad0fc06dfb94fadf6f14bcf84d50c45bc6fd17e",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libwebp-1.6.0-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libwinpthread": {
+      "sha256": "742c7fedbc9b519dca35186e19bd657ff5204b2b76f135bdcb9de1387ab0f146",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libwinpthread-14.0.0.r777.g38da246f8-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-libxml2": {
+      "sha256": "e774c85139c004ce9b4085474d6b3450526c718d2e8c555a87e47adc11f376b1",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libxml2-2.15.4-3-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-lzo2": {
+      "sha256": "717c8065996bea51543518a0d3ab46837bf9a990c41886348bd2fa9484ea23f3",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-lzo2-2.10-3-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-manifold": {
+      "sha256": "eb7c33c5b6f956f4ed961604337633ad7638480444c21b4102875974ff74db11",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-manifold-3.4.1-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-mpdecimal": {
+      "sha256": "abf25c3869ba5e5bc3b69fdeb6cd49b060fc1a64d0d2de10918adeae9630a68d",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-mpdecimal-4.0.1-3-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-ncurses": {
+      "sha256": "1b06207bdd4fb14f9d227775d29527ffc06bb75d7457a4796e00c6480677c432",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-ncurses-6.6-5-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-nettle": {
+      "sha256": "47b49f1723ef2c75ff3042b6e463910c47cdffa3342e175b6409fb9d630e64ed",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-nettle-4.0-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-openblas": {
+      "sha256": "d9e14c9440d9aa70b6d09cdf0b8117995d181ced9c3d233ad7b62a907982add5",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-openblas-0.3.34-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-openssl": {
+      "sha256": "13573870b96706a91d1670f641aaf9828d471105a272f14ef01eba9c9d66dfaf",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-openssl-4.1.1-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-opus": {
+      "sha256": "bb114bcf26225f50f874497ebfd6b8224fff2a20bda3f8ee45cd07ce5f02657b",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-opus-1.6.1-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-orc": {
+      "sha256": "f333a8207fbec0178e34d6293e412015c7450e3e73dfa1627279cd922f5d622f",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-orc-0.4.44-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-p11-kit": {
+      "sha256": "837ec9421987bc663bcac1bdc6bb4d3250e1449bc5cc406cdb769d2a89d6df6f",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-p11-kit-0.26.6-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-pango": {
+      "sha256": "8d86e4a018ff139b010bf357fa1c9f9030fa32ee195c54ed7e89d8ea701851c8",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-pango-1.58.2-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-pcre2": {
+      "sha256": "44ca7a873b71f1e6ce2b7b671d60bc067249009bd6c732733caa822153ebc4f9",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-pcre2-10.49-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-pixman": {
+      "sha256": "4c01b986563d2b5f7ad6fcec2d0ec9915d2f242ddac5eacddc19971964241cc5",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-pixman-0.46.4-3-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-python": {
+      "sha256": "d732afaa3576d3c46d1760ad33ec4f3c7e6a39240891f09026b341bbd049aed8",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-python-3.14.10-4-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-python-cairo": {
+      "sha256": "8eac0882871a74912fd4963ce31a8677d49af374a77ea1d39d64609c288eb139",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-python-cairo-1.29.2-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-python-gobject": {
+      "sha256": "d638df173cb0dbcd69a229dc883813aa62cf4ab7ad9cbe1640040bc9c7891d3e",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-python-gobject-3.58.1-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-python-numpy": {
+      "sha256": "a78a71e2c1c105df94e4e1da58faeadbc3249210ef96b9ef5edd36eb24c7edaa",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-python-numpy-2.5.5-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-python-packaging": {
+      "sha256": "1630c5a25f1a3efebfbf8fdf459d61db5f8bc5fcd8fdeaa1e4e4b352ffffdc06",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-python-packaging-26.4-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-shared-mime-info": {
+      "sha256": "bbeec5c6cbf8b67236af536952d17b16c864a27b75d73e28e64e1d5e7d6e375b",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-shared-mime-info-2.5.1-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-sqlite": {
+      "sha256": "be8941784d708ddd25b8702b32b194704233edb859ba4e6e6e109a51a3836c10",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-sqlite-3.54.1-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-tbb": {
+      "sha256": "ab97e93c14f6e30f8357fc329ea80512d99ec24b4689ab7cc6bb8b54ab8df4ae",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-tbb-2023.2.0-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-tcl": {
+      "sha256": "0c3a50ea5be8c5190e58a1fdc46c09f8113ad1b855745875646b7a78a02215df",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-tcl-8.6.18-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-tk": {
+      "sha256": "bfa011886032962833ddc93ae9b508798ec56625b9093cc6d0ff5c95507c79c6",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-tk-8.6.18-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-ttf-dejavu": {
+      "sha256": "dd9fd7bb48ceb0f0f004a4b34d6ac0d9cb4fd2d15273d88780b3cda6cab0beea",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-ttf-dejavu-2.37-4-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-tzdata": {
+      "sha256": "dd8af2f770b3241d8c299343c12cd4d7e3b94c47195608158d28788a01575323",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-tzdata-2026f-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-vulkan-loader": {
+      "sha256": "065076fe13d39ab97eea4740596426d5ae741b5044e48e1c9495d04835c92dbe",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-vulkan-loader-1~1.4.363.0-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-wineditline": {
+      "sha256": "b07b34de1669e16cfd6743691914f5a66ad4013500bbf0e4c7a7644046ae7b1c",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-wineditline-2.208-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-xz": {
+      "sha256": "7e4c5483916e2e8419c0804a570ddc1cf1e437f4ec88e245d8c4ebad8e30102d",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-xz-5.8.5-1-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-zlib": {
+      "sha256": "172541cf5e2391a402f092104988699b0163129d22be1d6b4b201bfb84af6fcf",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-zlib-1.4-2-any.pkg.tar.zst"
+    },
+    "mingw-w64-ucrt-x86_64-zstd": {
+      "sha256": "d3595d9ea9f2f8dc40c497c7386a4a666479833d9b46cc3a4ea8b70cf524e0e5",
+      "url": "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-zstd-1.6.0-1-any.pkg.tar.zst"
+    }
+  },
+  "wheels": {
+    "PyOpenGL": {
+      "sha256": "794a943daced39300879e4e47bd94525280685f42dbb5a998d336cfff151d74f",
+      "url": "https://files.pythonhosted.org/packages/de/e4/1ba6f44e491c4eece978685230dde56b14d51a0365bc1b774ddaa94d14cd/pyopengl-3.1.10-py3-none-any.whl"
+    },
+    "trimesh": {
+      "sha256": "b5b5afa63c5272345f2858f7676bc8c217dc8a89f4fadf6193fe10a81b5ff2aa",
+      "url": "https://files.pythonhosted.org/packages/05/98/716a473cfb24750858ddd5d14e6527539dd206583a46408d08eeb2844a75/trimesh-4.12.2-py3-none-any.whl"
+    },
+    "websockets": {
+      "sha256": "1637db62fad1dc833276dded54215f2c7fa46912301a24bd94d45d46a011ceec",
+      "url": "https://files.pythonhosted.org/packages/6f/28/258ebab549c2bf3e64d2b0217b973467394a9cea8c42f70418ca2c5d0d2e/websockets-16.0-py3-none-any.whl"
+    }
+  }
+}

@@ -1,0 +1,1443 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Liquid Slicer</title><style>/* DESKTOP_STYLE */</style></head>
+<body class="empty" data-workspace-page="prepareTab">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="exportIcon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+<symbol id="layersIcon" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4"/></symbol>
+<symbol id="cube" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5zm0 0 9 5 9-5m-9 5v10"/></symbol>
+<symbol id="bedIcon" viewBox="0 0 24 24"><path d="m2 14 10-6 10 6-10 6zm3-7V3h4m6 0h4v4"/></symbol>
+<symbol id="bottomIcon" viewBox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5zm9 13v-6m-3 3 3-3 3 3"/></symbol>
+<symbol id="editIcon" viewBox="0 0 24 24"><path d="m4 16 12-12 4 4L8 20l-5 1zM14 6l4 4"/></symbol>
+<symbol id="forwardIcon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+<symbol id="copyIcon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></symbol>
+<symbol id="removeIcon" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6"/></symbol>
+<symbol id="checkIcon" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+<symbol id="moveIcon" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></symbol>
+<symbol id="orbitIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-30 12 12)"/></symbol>
+<symbol id="rotateIcon" viewBox="0 0 24 24"><path d="M19 10a7.5 7.5 0 1 0 .5 4M19 4v6h-6"/></symbol>
+<symbol id="scaleIcon" viewBox="0 0 24 24"><path d="M12 5H5v14h14v-7m-8 1L20 4h-6m6 0v6"/></symbol>
+<symbol id="faceIcon" viewBox="0 0 24 24"><path d="M3 20h18M5 16l3-9 7 9Zm11-7 3 3 3-3m-3-6v9"/></symbol>
+<symbol id="tangentPlaneIcon" viewBox="0 0 24 24"><path d="M14 3h7v13h-7zM13 21a7 7 0 1 1 0-14M14 3l-5 5m5 8-5 5"/></symbol>
+<symbol id="cadWrapIcon" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M2 12c2 2.4 8.6 3.5 15 1.4m-3-2.2 3 2.2-2 2.8"/></symbol>
+<symbol id="contactIcon" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M12 7v12m-5 1h10"/></symbol>
+<symbol id="undoPointIcon" viewBox="0 0 24 24"><path d="m9 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12"/></symbol>
+<symbol id="cutIcon" viewBox="0 0 24 24"><path d="m3 7 8-4 8 4-8 4-8-4zM3 7v5l5 3m6-2 6-3v6l-8 5-8-4v-2m1 5L19 3"/></symbol>
+<symbol id="binaryIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path fill="currentColor" stroke="none" d="M12 4a8 8 0 0 0 0 16z"/></symbol>
+<symbol id="rulerIcon" viewBox="0 0 24 24"><path d="m3 16 13-13 5 5L8 21zM8 11l2 2m1-5 3 3m0-6 2 2"/></symbol>
+<symbol id="textureIcon" viewBox="0 0 24 24"><path d="M3 9h18M3 15h18M7 5l3 4-3 4m6-8 3 4-3 4m-6 0 3 4-3 4m6-8 3 4-3 4"/></symbol>
+<symbol id="modelingIcon" viewBox="0 0 24 24"><path d="m3 7 8-4 8 4-8 4-8-4zm0 0v10l8 4 4-2m-4-8v10m8-14v5m-3 4h6m-3-3v6"/></symbol>
+<symbol id="closeModelingIcon" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="sketchLineIcon" viewBox="0 0 24 24"><path d="M4 19 20 5"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></symbol>
+<symbol id="sketchDistanceIcon" viewBox="0 0 24 24"><path d="M3 9v9m18-9v9M4 13h16M8 10l-4 3 4 3m8-6 4 3-4 3"/></symbol>
+<symbol id="sketchAngleIcon" viewBox="0 0 24 24"><path d="M20 19H3L18 4M12 19a9 9 0 0 0-2.6-6.4"/></symbol>
+<symbol id="sketchArcIcon" viewBox="0 0 24 24"><path d="M4 19Q4 5 20 5"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/></symbol>
+<symbol id="sketchCircleIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="sketchRectangleIcon" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12"/></symbol>
+<symbol id="sketchSlotIcon" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8 12h1m6 0h1"/></symbol>
+<symbol id="sketchAdvanceIcon" viewBox="0 0 24 24"><path d="M4 7h10v10H4zM14 12h7m-3-3 3 3-3 3"/></symbol>
+<symbol id="cadChamferIcon" viewBox="0 0 24 24"><path d="M4 20V4h10l6 6v10zM14 4v6h6"/></symbol>
+<symbol id="cadFilletIcon" viewBox="0 0 24 24"><path d="M4 20V4h8a8 8 0 0 1 8 8v8z"/></symbol>
+<symbol id="cadCircularPatternIcon" viewBox="0 0 24 24"><circle cx="12" cy="4" r="1.7"/><circle cx="5" cy="15" r="1.7"/><circle cx="19" cy="15" r="1.7"/><path d="M8 19a8 8 0 0 0 9 0m-1 3 1-3-3-1"/></symbol>
+<symbol id="cadPatternIcon" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M5 5h14m-3-3 3 3-3 3"/></symbol>
+<symbol id="cadHoleIcon" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><circle cx="12" cy="12" r="4"/></symbol>
+<symbol id="sketchGridIcon" viewBox="0 0 24 24"><path d="M5 4v7a7 7 0 0 0 14 0V4h-5v7a2 2 0 0 1-4 0V4zM5 7h5m4 0h5"/></symbol>
+<symbol id="sketchCancelIcon" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</defs></svg>
+<!-- GTK header buttons dispatch through these shared workspace actions. -->
+<div hidden><button id="toggleSidebar"></button><button id="openProject"></button><button id="mergeProject"></button><button id="exportSupports"></button><button id="importSupports"></button><button id="fleetQueue"></button><button id="saveSelectionProject"></button><button id="saveModelFile"></button><button id="saveProject"></button><button id="saveProjectAs"></button><button id="openLayerFile"></button><button id="refresh"></button><button id="modelingToggle" disabled></button>
+<button id="slice" disabled>Нарезать</button><button id="upload" disabled></button><button id="preferences"></button><button id="about"></button></div>
+<nav class="workspace-modes" aria-label="Режим работы">
+  <button type="button" id="prepareTab" aria-pressed="true">Подготовка</button>
+  <button type="button" id="modelingTab" aria-pressed="false">Моделирование</button>
+  <button type="button" id="layersTab" aria-pressed="false" disabled>Слои принтера</button>
+</nav>
+<fieldset id="settings" class="workspace">
+<aside id="settingsSidebar">
+<section class="active-presets" aria-label="Профили задания">
+<select id="printers" hidden></select>
+<div class="preset-row">
+  <button id="pickPrinter" class="preset-choice" disabled aria-haspopup="dialog" title="Выбрать принтер">
+    <span class="preset-caption">Принтер</span><strong id="printerName"></strong>
+    <svg class="forward" aria-hidden="true"><use href="#forwardIcon"/></svg>
+  </button>
+  <button id="editPrinter" class="edit-profile" title="Параметры принтера" aria-label="Параметры принтера" aria-expanded="false" aria-controls="printerDetails"><svg aria-hidden="true"><use href="#editIcon"/></svg></button>
+</div>
+<div class="preset-row">
+  <button type="button" id="prints" class="preset-choice" disabled aria-haspopup="dialog">
+    <span class="preset-caption">Печать</span><strong id="activePrintName"></strong>
+    <svg class="forward" aria-hidden="true"><use href="#forwardIcon"/></svg>
+  </button>
+  <button id="openPrint" class="edit-profile" title="Настройки профиля печати" aria-label="Настройки профиля печати" aria-expanded="false" aria-controls="printEditor"><svg aria-hidden="true"><use href="#editIcon"/></svg></button>
+</div>
+<div class="preset-row">
+  <button type="button" id="resins" class="preset-choice" disabled aria-haspopup="dialog" aria-labelledby="resinLabel activeResinName" aria-describedby="activeResinSwatch activeResinFinish">
+    <span class="preset-caption"><span id="resinLabel">Смола</span><span id="activeResinFinish"></span></span>
+    <span class="preset-material"><span class="resin-swatch" id="activeResinSwatch" role="img"></span><strong id="activeResinName"></strong></span>
+    <svg class="forward" aria-hidden="true"><use href="#forwardIcon"/></svg>
+  </button>
+  <button id="openMaterial" class="edit-profile" title="Настройки профиля смолы" aria-label="Настройки профиля смолы" aria-expanded="false" aria-controls="resinEditor"><svg aria-hidden="true"><use href="#editIcon"/></svg></button>
+</div>
+</section>
+<p id="layoutWarning" role="status" hidden></p>
+<button id="focusCollision" class="geometry-focus" type="button" hidden>К пересечению</button>
+<section class="profile-inspector" id="printerDetails" hidden>
+<header class="inspector-heading"><h2>Параметры принтера</h2><button id="closePrinter">Назад</button></header>
+<dl id="deviceSummary" class="device-spec"><div><dt>Область печати</dt><dd id="deviceBed"></dd></div><div><dt>Экран</dt><dd id="devicePixels"></dd></div><div><dt>Формат</dt><dd id="deviceFormat"></dd></div><div><dt>Передача</dt><dd id="deviceLink"></dd></div></dl><label>Название профиля<input id="pname" maxlength="80"></label>
+<label>Модель<select id="machine"></select></label>
+<label>IP принтера<input id="ip" spellcheck="false"></label>
+<details class="sidebar-section">
+<summary>Равномерность экрана</summary>
+<p class="tip">Поправка ослабляет яркие участки. 100 % сохраняет яркость. Верх изображения совпадает с верхом маски слоя.</p>
+<div class="parameter-rows">
+<label><span>Карта яркости</span><select id="screenGainMode"><option value="none">Выключена</option><option value="file">Из изображения</option><option value="radial">Радиальная</option><option value="grid">Матрица</option></select></label>
+<div id="screenGainFileRow" hidden><button id="screenGainFile" type="button">Открыть изображение карты</button>
+<p class="tip">Белый — 100 %, чёрный — 1 %. Изображение преобразуется в матрицу до 64 × 64.</p></div>
+<div id="screenGainRadial" hidden>
+<label><span>Яркость в центре, %</span><input id="screenGainCenter" type="number" min="1" max="100" value="80" required></label>
+<label><span>Яркость в углах, %</span><input id="screenGainEdge" type="number" min="1" max="100" value="100" required></label>
+</div>
+<label id="screenGainGridRow" hidden><span>Строки матрицы, значения 1–100 % через пробел</span><textarea id="screenGainGrid" rows="4" spellcheck="false" placeholder="100 90 100&#10;95 80 95&#10;100 90 100"></textarea></label>
+</div>
+<canvas id="screenGainPreview" width="160" height="90" aria-label="Предпросмотр карты яркости" role="img" hidden></canvas>
+<p id="screenGainMessage" class="tip" role="status" hidden></p>
+</details>
+<button id="savePrinter">Сохранить</button>
+</section>
+<section id="printEditor" class="profile-inspector" hidden><header class="inspector-heading"><h2>Профиль печати</h2><button id="closePrint" title="Вернуться к подготовке (Esc)">Назад</button></header><div class="profile-editor">
+<label>Название профиля<input id="printName" maxlength="80"></label>
+</div></section>
+<section id="resinEditor" class="profile-inspector" hidden><header class="inspector-heading"><h2>Профиль смолы</h2><button id="closeMaterial" title="Вернуться к подготовке (Esc)">Назад</button></header>
+<div id="resinFields" class="prepare-panels">
+<div class="profile-editor"><label>Название профиля<input id="rname" maxlength="80"></label></div>
+<p id="materialReference" class="section-note" hidden></p>
+<details class="material-group" open><summary>Засветка</summary>
+<table class="exposure-table" aria-label="Время засветки и паузы по типу слоя">
+<thead><tr><td></td><th scope="col" id="regularTimes">Обычные слои</th><th scope="col" id="bottomTimes">Нижние слои</th></tr></thead>
+<tbody><tr><th scope="row" id="exposureTime">Засветка, с</th><td><input aria-labelledby="exposureTime regularTimes" id="normal" type="number" required min="1" max="120" step="any"></td><td><input aria-labelledby="exposureTime bottomTimes" id="bottom" type="number" required min="1" max="300" step="any"></td></tr>
+<tr><th scope="row" id="restTime">Пауза перед засветкой, с</th><td><input aria-labelledby="restTime regularTimes" id="rest" type="number" required min="0" max="120" step="any"></td><td><input aria-labelledby="restTime bottomTimes" id="bottom_rest" type="number" required min="0" max="120" step="any"></td></tr>
+</tbody></table>
+<section class="parameter-group"><h3>Первые слои</h3>
+<div class="parameter-rows">
+<label><span>Количество нижних слоёв</span><input id="bottom_layers" type="number" required min="1" max="100" step="1"></label>
+<label><span>Высота первого слоя, мм<small>0 — из профиля печати</small></span><input id="firstLayer" type="number" required min="0" max="0.2" step="any"></label>
+</div>
+</section>
+</details>
+<details class="material-group"><summary>Компенсация размеров XY</summary>
+<table class="exposure-table" aria-label="Смещение контуров, миллиметры на сторону">
+<thead><tr><td>мм/сторону</td><th scope="col" id="regularOffset">Обычные</th><th scope="col" id="bottomOffset">Нижние</th></tr></thead>
+<tbody>
+<tr><th scope="row" id="outerOffset">Наружный контур</th>
+<td><input id="outer_compensation" aria-labelledby="outerOffset regularOffset" type="number" min="-5" max="5" step="any" required></td>
+<td><input id="bottom_outer_compensation" aria-labelledby="outerOffset bottomOffset" type="number" min="-5" max="5" step="any" placeholder="0" title="Пустое поле использует поправку обычных слоёв"></td></tr>
+<tr><th scope="row" id="holeOffset">Отверстия</th>
+<td><input id="hole_compensation" aria-labelledby="holeOffset regularOffset" type="number" min="-5" max="5" step="any" required></td>
+<td><input id="bottom_hole_compensation" aria-labelledby="holeOffset bottomOffset" type="number" min="-5" max="5" step="any" placeholder="0" title="Пустое поле использует поправку обычных слоёв"></td></tr>
+</tbody></table>
+<p class="tip">Поправка +0,05 мм увеличит диаметр отверстия на 0,10 мм. Пустое поле для нижних слоёв берёт значение слева.</p>
+</details>
+<details class="material-group"><summary>Поправки к печати</summary>
+<p class="tip">Заполненное поле заменяет настройку профиля печати для этой смолы. Серым показано значение из профиля печати.</p>
+<div class="parameter-rows">
+<label><span>Переходные слои</span><input id="owFaded" type="number" min="0" max="100" step="1" title="Пустое поле использует значение профиля печати" placeholder="Из профиля печати"></label>
+<label><span>Плотность точек, %</span><input id="owDensity" type="number" min="1" max="10000" step="1" title="Пустое поле использует значение профиля печати" placeholder="Из профиля печати"></label>
+<label><span>Диаметр стойки, мм</span><input id="owPillar" type="number" min="0.1" max="15" step="any" title="Пустое поле использует значение профиля печати" placeholder="Из профиля печати"></label>
+<label><span>Диаметр контакта, мм</span><input id="owContact" type="number" min="0.1" max="2" step="any" title="Пустое поле использует значение профиля печати" placeholder="Из профиля печати"></label>
+<label><span>Глубина контакта, мм</span><input id="owPenetration" type="number" min="0" max="5" step="any" title="Пустое поле использует значение профиля печати" placeholder="Из профиля печати"></label>
+<label><span>Длина наконечника, мм</span><input id="owHeadWidth" type="number" min="0" max="20" step="any" title="Пустое поле использует значение профиля печати" placeholder="Из профиля печати"></label>
+</div>
+</details>
+<details class="material-group"><summary>Расход смолы</summary>
+<div class="parameter-rows">
+<label><span>Плотность, г/мл</span><input id="materialDensity" type="number" required min="0.01" max="10" step="any"></label>
+<label><span>Объём бутылки, мл</span><input id="bottleVolume" type="number" required min="1" max="100000" step="any"></label>
+<label><span>Цена бутылки</span><input id="bottleCost" type="number" required min="0" max="10000000" step="any"></label>
+</div>
+</details>
+<details class="material-group"><summary>Цвет и прозрачность</summary>
+<div class="parameter-rows" id="resinAppearance">
+<label><span>Цвет смолы</span><input id="resinColor" type="color" value="#9cd6d4"></label>
+<label><span>Прозрачная</span><input id="resinClear" type="checkbox"></label>
+<label class="color-name-field"><span>Название цвета</span><input id="resinColorName" type="text" maxlength="80" placeholder="Например, янтарь"></label>
+</div>
+<div class="palette-tools">
+<div id="resinPalette" role="group" aria-label="Цвета профиля"></div>
+<button type="button" id="addResinColor">Добавить цвет</button>
+<button type="button" id="removeResinColor" aria-label="Удалить выбранный цвет из палитры">Убрать цвет</button>
+</div>
+</details></div></section>
+<div id="prepareTabs" class="prepare-tabs" role="tablist" aria-label="Подготовка модели">
+<button id="sideObjectsTab" role="tab" aria-selected="true" tabindex="0" aria-controls="sideObjects">Модели</button>
+<button id="sideLayersTab" role="tab" aria-selected="false" tabindex="-1" aria-controls="sideLayers">Слои</button>
+<button id="sideSupportsTab" role="tab" aria-selected="false" tabindex="-1" aria-controls="sideSupports">Опоры</button>
+<button id="sideHollowTab" role="tab" aria-selected="false" tabindex="-1" aria-controls="sideHollow">Полость</button>
+</div>
+<div id="preparePanels" class="prepare-panels">
+<div id="sideObjects" role="tabpanel" aria-labelledby="sideObjectsTab">
+<section id="virtualPlates">
+  <label for="plateSelect">Активный стол</label>
+  <select id="plateSelect"><option value="0">Стол 1</option></select>
+  <div class="plate-actions model-primary">
+    <button type="button" id="plateAdd">Добавить</button>
+    <button type="button" id="plateCopy" disabled>Копировать</button>
+    <button type="button" id="plateLock" aria-pressed="false">Заблокировать</button>
+  </div>
+  <details class="sidebar-section">
+    <summary>Управление столом</summary>
+    <label for="plateName">Название стола</label>
+    <input type="text" id="plateName" maxlength="100" autocomplete="off" required>
+    <div class="plate-actions model-primary">
+      <button type="button" id="plateRename">Переименовать</button>
+      <button type="button" id="plateRemove" disabled>Убрать пустой стол</button>
+    </div>
+  </details>
+  <button type="button" id="sliceAll" disabled>Нарезать все столы</button>
+</section>
+<section id="partsPane">
+<header class="parts-heading">
+<h2 id="partsTitle">Модели на столе</h2>
+<button id="arrange" type="button" disabled hidden title="Автоматически расставить модели на столе">Расставить</button>
+</header>
+<p id="emptyPartsHint" class="tip">Нажмите Ctrl+O, чтобы добавить модели.</p>
+<div id="plateModels" hidden>
+<select id="model" hidden></select>
+<fieldset id="part" aria-labelledby="partsTitle"></fieldset>
+<template id="partRow"><label class="part-row"><input type="checkbox" name="selectedPart"><svg aria-hidden="true"><use href="#cube"/></svg><span><strong></strong><small></small></span><svg class="part-check" aria-hidden="true"><use href="#checkIcon"/></svg></label></template>
+<p id="pickModelHint" class="tip">Выберите модель в списке или на столе. Удерживайте Ctrl для выбора нескольких моделей.</p>
+<div id="selectedModelTools" hidden>
+<div class="list-tools" role="group" aria-label="Действия с выбранными моделями">
+<button id="duplicate" title="Дублировать выбранное (Ctrl+D)" aria-label="Дублировать выбранные модели" disabled><svg aria-hidden="true"><use href="#copyIcon"/></svg></button>
+<button id="exportSelected" title="Экспорт выбранных моделей…" aria-label="Экспорт выбранных моделей…" disabled><svg aria-hidden="true"><use href="#exportIcon"/></svg></button>
+<button id="remove" title="Убрать со стола (Delete)" aria-label="Убрать выбранные модели со стола" disabled><svg aria-hidden="true"><use href="#removeIcon"/></svg></button></div>
+<details class="sidebar-section" id="modelProperties"><summary>Свойства выделения</summary>
+<div class="object-field">
+  <label for="partName">Название</label>
+  <input id="partName" type="text" maxlength="200" disabled>
+  <button class="apply-field" id="renamePart" hidden disabled title="Сохранить название (Enter)" aria-label="Сохранить название"><svg aria-hidden="true"><use href="#checkIcon"/></svg></button>
+</div>
+<button type="button" id="replaceModel" disabled>Заменить файлом…</button>
+<div class="object-field count-field">
+  <label for="instanceCount">Экземпляры</label>
+  <input id="instanceCount" type="number" min="1" max="1000" step="1" value="1" required disabled>
+  <button class="apply-field" id="setInstances" hidden disabled title="Задать общее число экземпляров (Enter)" aria-label="Задать число экземпляров"><svg aria-hidden="true"><use href="#checkIcon"/></svg></button>
+</div>
+<div class="plate-actions model-primary" id="partFlags" hidden>
+  <button type="button" id="partHide" aria-pressed="false">Скрыть в сцене</button>
+  <button type="button" id="partExclude" aria-pressed="false">Исключить из печати</button>
+</div>
+<div class="object-commands">
+  <button id="mergeObjects" disabled title="Объединить выбранные модели в один объект">Объединить</button>
+</div>
+</details>
+<details class="sidebar-section" id="partSliceSection" hidden><summary id="partSettingsTitle">Настройки модели</summary>
+<fieldset id="partSliceFields" aria-label="Параметры нарезки выделенных моделей">
+<div class="part-setting-row">
+  <div><label for="partDoseProfile">Профиль дозы CTB</label><small id="partDoseProfileSource"></small></div>
+  <select id="partDoseProfile" data-part-setting="doseProfile" aria-describedby="partDoseProfileSource"></select>
+  <button type="button" class="part-inherit" aria-label="Снять профиль дозы" title="Снять профиль дозы"><svg aria-hidden="true"><use href="#undoPointIcon"/></svg></button>
+</div>
+<div class="part-setting-row">
+  <div><label for="partBrightness" title="Меняет яркость маски на всех слоях модели.">Яркость маски, %</label><small id="partBrightnessSource"></small></div>
+  <input id="partBrightness" data-part-setting="brightness" type="number" min="1" max="100" step="1" aria-describedby="partBrightnessSource" aria-description="Меняет яркость маски на всех слоях модели.">
+  <button type="button" class="part-inherit" aria-label="Вернуть общее значение — Яркость маски, %" title="Вернуть общее значение"><svg aria-hidden="true"><use href="#undoPointIcon"/></svg></button>
+</div>
+<div class="part-setting-row">
+  <div><label for="partHollow" title="0 — сплошная модель.">Стенка полости, мм</label><small id="partHollowSource"></small></div>
+  <input id="partHollow" data-part-setting="hollow" type="number" min="0" max="20" step="any" aria-describedby="partHollowSource" aria-description="0 — сплошная модель.">
+  <button type="button" class="part-inherit" aria-label="Вернуть общее значение — Стенка полости, мм" title="Вернуть общее значение"><svg aria-hidden="true"><use href="#undoPointIcon"/></svg></button>
+</div>
+<div class="part-setting-row">
+  <div><label for="partCavitySpacing">Шаг решётки, мм</label><small id="partCavitySpacingSource"></small></div>
+  <input id="partCavitySpacing" data-part-setting="cavitySpacing" type="number" min="0" max="30" step="any" aria-describedby="partCavitySpacingSource" title="0 — без решётки. От 1 до 30 мм — свой шаг.">
+  <button type="button" class="part-inherit" aria-label="Вернуть общее значение — Шаг решётки, мм" title="Вернуть общее значение"><svg aria-hidden="true"><use href="#undoPointIcon"/></svg></button>
+</div>
+<div class="part-setting-row">
+  <div><label for="partDensity">Плотность автоопор, %</label><small id="partDensitySource"></small></div>
+  <input id="partDensity" data-part-setting="density" type="number" min="1" max="10000" step="1" aria-describedby="partDensitySource">
+  <button type="button" class="part-inherit" aria-label="Вернуть общее значение — Плотность автоопор, %" title="Вернуть общее значение"><svg aria-hidden="true"><use href="#undoPointIcon"/></svg></button>
+</div>
+<div class="part-setting-row">
+  <div><label for="partDiameter">Диаметр контакта, мм</label><small id="partDiameterSource"></small></div>
+  <input id="partDiameter" data-part-setting="diameter" type="number" min="0.1" max="2" step="any" aria-describedby="partDiameterSource">
+  <button type="button" class="part-inherit" aria-label="Вернуть общее значение — Диаметр контакта, мм" title="Вернуть общее значение"><svg aria-hidden="true"><use href="#undoPointIcon"/></svg></button>
+</div>
+</fieldset>
+<div class="object-commands"><button id="applyPartSettings" disabled>Применить</button><button id="resetPartSettings" disabled title="Вернуть все общие значения выбранным моделям">Сбросить всё</button></div>
+</details>
+<details class="sidebar-section" id="modelPlacement"><summary>Размещение и размер</summary>
+<div class="object-commands">
+  <button id="centerSelection" disabled title="Поместить центр выделения в центр стола по XY">В центр стола</button>
+  <button id="dropSelection" disabled title="Совместить низ выделения с поверхностью стола">Опустить на стол</button>
+  <button id="fitSelection" disabled title="Пропорционально масштабировать всё выделение с запасом 1 мм">Вписать в область печати</button>
+</div>
+<button id="autoOrient" type="button" disabled title="Подобрать угол печати перед расстановкой опор">Автоориентация</button>
+<div class="object-field">
+  <label for="unitDirection">Пересчёт размеров</label>
+  <select id="unitDirection" disabled><option value="inch_to_mm">Дюймы → мм (×25,4)</option><option value="mm_to_inch">мм → дюймы (÷25,4)</option></select>
+  <button class="apply-field" id="convertUnits" disabled title="Применить коэффициент к выделению. Каждое нажатие повторяет пересчёт." aria-label="Пересчитать размеры"><svg aria-hidden="true"><use href="#checkIcon"/></svg></button>
+</div>
+</details>
+<details id="thinWallDiagnostics" class="sidebar-section">
+<summary>Проверка и ремонт сетки</summary>
+<div class="parameter-rows">
+<label><span>Режим ремонта</span>
+<select id="repairMode" disabled>
+  <option value="auto">Автоматический</option>
+  <option value="advanced">Расширенный</option>
+  <option value="small-holes">Отверстия до 6 рёбер</option>
+  <option value="all-holes">Закрыть все отверстия</option>
+  <option value="orientation">Ориентация граней</option>
+  <option value="coated-outer-surface">Наружная оболочка</option>
+</select></label>
+</div>
+<p id="coatedRepairHelp" class="tip" hidden>Строит замкнутую наружную поверхность и заполняет замкнутые внутренние полости.</p>
+<div class="geometry-actions">
+<button id="previewRepair" type="button" disabled aria-controls="repairPreviewReport" title="Оценить результат ремонта в выбранном режиме">Проверить</button>
+<button id="repair" type="button" disabled title="Исправить сетку выбранных моделей в указанном режиме">Исправить</button>
+</div>
+<div class="geometry-actions">
+<button id="inspectFaces" type="button" aria-pressed="false" disabled>Ручной ремонт</button>
+<button id="inspectShells" type="button" aria-controls="shellRepair" aria-pressed="false" disabled>Оболочки сетки</button>
+</div>
+<p id="repairPreviewReport" class="tip" role="status" hidden></p>
+<div id="repairResult" hidden><p id="repairReport" role="status"></p>
+<button id="toggleRepairEdges" type="button" aria-pressed="false" hidden>Подсветка рёбер</button></div>
+<div class="geometry-actions">
+<button id="detectMeshErrors" type="button" aria-controls="meshErrorReport" disabled>Найти дефекты</button>
+</div>
+<div class="parameter-rows">
+<label><span>Группировка дефектов</span><select id="meshErrorGrouping" disabled>
+  <option value="model">По моделям</option>
+  <option value="type">По типу</option>
+</select></label>
+</div>
+<p id="meshErrorStatus" class="tip" role="status" hidden></p>
+<div id="meshErrorReport" hidden></div>
+<h3>Тонкие стенки</h3>
+<div class="parameter-rows">
+<label><span>Порог толщины, мм</span><input id="wallThreshold" type="number" min="0.05" max="20" step="any" value="1" required></label>
+</div>
+<p id="thinWallStatus" class="tip" role="status" hidden></p>
+<div class="geometry-actions">
+<button id="inspectThinWalls" type="button" disabled>Проверить стенки</button>
+<button id="focusThinWalls" type="button" hidden>Показать участок</button>
+</div>
+</details>
+<section id="faceRepair" class="geometry-panel" aria-label="Ручной ремонт сетки" hidden>
+<p id="faceRepairStatus" role="status"></p>
+<select id="faceIssue" aria-label="Подозрительные грани"></select>
+<div class="geometry-actions">
+<button id="focusFaceIssue" type="button">Показать</button>
+<button id="selectIssueFaces" type="button">Выбрать кандидатов</button>
+<button id="pickCenterFace" type="button">Выбрать грань в центре вида</button>
+</div>
+<label><span>Выделение граней</span><select id="facePickMode">
+  <option value="click">Связная поверхность</option>
+  <option value="triangle">Один треугольник</option>
+  <option value="add">Кисть — добавить</option>
+  <option value="erase">Кисть — снять</option>
+  <option value="box-add">Рамка — добавить</option>
+  <option value="box-erase">Рамка — снять</option>
+  <option value="line-add">Линия — добавить</option>
+  <option value="line-erase">Линия — снять</option>
+  <option value="polygon-add">Многоугольник — добавить</option>
+  <option value="polygon-erase">Многоугольник — снять</option>
+  <option value="lasso-add">Лассо — добавить</option>
+  <option value="lasso-erase">Лассо — снять</option>
+</select></label>
+<label id="faceBrushSize" hidden><span>Радиус кисти, пикс.</span>
+  <input id="faceBrushRadius" type="range" min="5" max="90" value="24" step="1">
+</label>
+<p id="faceBrushHint" class="tip" hidden>Ведите кисть левой кнопкой. Правая вращает вид, средняя перемещает его, колесо меняет масштаб.</p>
+<p id="faceBoxHint" class="tip" hidden>Растяните рамку левой кнопкой. Esc отменяет рамку до отпускания кнопки. Правая вращает вид, средняя перемещает его, колесо меняет масштаб.</p>
+<p id="faceLineHint" class="tip" hidden>Протяните линию левой кнопкой через нужные грани. Esc отменяет линию до отпускания кнопки.</p>
+<p id="facePolygonHint" class="tip" hidden>Поставьте не менее трёх вершин левой кнопкой. Щёлкните первую вершину или нажмите Enter, чтобы замкнуть контур. Esc отменяет контур.</p>
+<p id="faceLassoHint" class="tip" hidden>Обведите нужные грани левой кнопкой. Контур замкнётся при отпускании кнопки. Esc отменяет лассо.</p>
+<p id="faceSelectionCount" role="status"></p>
+<div class="geometry-actions">
+<button id="removeFaces" type="button">Удалить грани</button>
+<button id="flipFaces" type="button">Перевернуть грани</button>
+<button id="closeFaceRepair" type="button">Закрыть</button>
+</div>
+<div class="geometry-actions">
+<button id="startRepairTriangle" type="button" aria-pressed="false" disabled>Добавить треугольник</button>
+</div>
+<div id="repairTriangleControls" hidden>
+<p id="repairTriangleStatus" class="tip" role="status"></p>
+<div class="geometry-actions">
+<button id="applyRepairTriangle" type="button" disabled>Применить треугольник</button>
+<button id="cancelRepairTriangle" type="button">Отменить добавление</button>
+</div>
+</div>
+</section>
+<section id="shellRepair" class="geometry-panel" aria-label="Оболочки сетки" hidden>
+  <p id="shellStatus" role="status"></p>
+  <select id="shellIssue" aria-label="Оболочка сетки" hidden></select>
+  <div class="geometry-actions">
+    <button id="focusShell" type="button" disabled>Показать оболочку</button>
+    <button id="removeShell" type="button" disabled>Удалить оболочку</button>
+    <button id="closeShellRepair" type="button">Закрыть</button>
+  </div>
+</section>
+<details class="sidebar-section" id="surfaceTextTools"><summary>Текст на поверхности</summary>
+  <label><span>Надпись</span><input id="surfaceText" type="text" maxlength="80" required></label>
+  <label><span>Стиль текста</span><select id="surfaceTextStyle"><option value="regular">Обычный</option><option value="bold" selected>Жирный</option><option value="italic">Курсив</option><option value="bold_italic">Жирный курсив</option></select></label>
+  <label><span>Выравнивание</span><select id="surfaceTextAlign"><option value="left">По левому краю</option><option value="center" selected>По центру</option><option value="right">По правому краю</option></select></label>
+  <label><span>Вариант</span><select id="surfaceTextMode"><option value="emboss">Рельеф</option><option value="engrave">Гравировка</option></select></label>
+  <label><span>Площадка</span><select id="surfaceTextFit"><option value="flat">Плоская</option><option value="follow">По изгибу поверхности</option></select></label>
+  <label><span>Высота букв, мм</span><input id="surfaceTextHeight" type="number" min="0.5" max="100" step="any" value="5" required></label>
+  <label><span>Глубина, мм</span><input id="surfaceTextDepth" type="number" min="0.05" max="10" step="any" value="0.6" required></label>
+  <label><span>Поворот, °</span><input id="surfaceTextAngle" type="number" min="-360" max="360" step="any" value="0" required></label>
+  <button type="button" id="pickSurfaceText" aria-pressed="false" disabled>Указать точку надписи</button>
+  <p id="surfaceTextHint" class="tip" role="status">Выберите одну модель.</p>
+  <button type="button" id="applySurfaceText" disabled>Нанести текст</button>
+</details>
+</div>
+</div>
+<h3 class="field-title">Инструменты стола</h3>
+<details class="sidebar-section" id="layoutOptions" hidden>
+<summary>Настройки раскладки</summary>
+<div class="parameter-rows">
+<label><span>Область раскладки</span><select id="layoutScope"><option value="all">Весь стол</option><option value="selected">Только выделенные</option></select></label>
+<label><span>По силуэту моделей</span><input id="layoutShape" type="checkbox"></label>
+<label><span>Зазор между деталями, мм</span><input id="layoutGap" type="number" min="0" max="100" step="any" required value="8"></label>
+<label><span>Выравнивание X</span><select id="layoutX"><option value="center">По центру</option><option value="min">К кромке −X</option><option value="max">К кромке +X</option></select></label>
+<label><span>Выравнивание Y</span><select id="layoutY"><option value="center">По центру</option><option value="min">К кромке −Y</option><option value="max">К кромке +Y</option></select></label>
+<label><span>Разрешить поворот на 90° по Z</span><input id="layoutRotate" type="checkbox"></label>
+<label><span>Разрешить пересечение подложек</span><input id="layoutRaftOverlap" type="checkbox"></label>
+</div>
+</details>
+<details class="sidebar-section" id="calibrationTools">
+<summary>Калибровочные столы</summary>
+<p class="tip">На образцах число насечек соответствует номеру модели в списке.</p>
+<div id="exposureCalibrationControls">
+<div class="parameter-rows"><label><span>Базовая экспозиция, с</span><input id="calibrationDose" type="number" min="1.43" max="92.30" step="any" placeholder="Из профиля смолы"></label></div>
+<p class="tip" id="exposureCalibrationHint">Пять доз от 70 до 130 % базовой. CTB кодирует дозы яркостью маски при общей экспозиции слоя.</p>
+<button id="addExposureCalibration" type="button">Создать стол экспозиции</button>
+</div>
+<p class="tip">Штифт Ø4 мм и пять отверстий с зазором +0,05…+0,30 мм по диаметру.</p>
+<button id="addFitCalibration" type="button">Создать стол посадок</button>
+</details>
+<details class="sidebar-section" id="batchSection">
+<summary>Подготовка партии</summary>
+<div class="parameter-rows">
+<label><span>Целевой масштаб X, %<small>Пропорционально. Для группы — по первой детали.</small></span><input id="batchScale" type="number" min="0.01" max="10000" step="any" placeholder="Текущий"></label>
+<label><span>Фиксированный угол X, °</span><input id="batchAngleX" type="number" min="-360" max="360" step="any" placeholder="Текущий"></label>
+<label><span>Фиксированный угол Y, °</span><input id="batchAngleY" type="number" min="-360" max="360" step="any" placeholder="Текущий"></label>
+<label><span>Фиксированный угол Z, °</span><input id="batchAngleZ" type="number" min="-360" max="360" step="any" placeholder="Текущий"></label>
+<label><span>Автоориентация отдельных моделей<small>Заданные углы применяются после автоориентации.</small></span><input id="batchOrient" type="checkbox"></label>
+<label><span>Расставить модели<small>Фиксированный угол Z отключает поворот при раскладке.</small></span><input id="batchArrange" type="checkbox" checked></label>
+<label><span>Столы</span><select id="batchScope"><option value="active">Текущий</option><option value="all">Все незаблокированные</option></select></label>
+<label><span>Сетка рядом с нарезкой</span><select id="batchMesh"><option value="none">Не сохранять</option><option value="stl">STL</option><option value="obj">OBJ</option><option value="3mf">3MF</option></select></label>
+<label><span>Сохранить проект рядом с нарезкой</span><input id="batchProject" type="checkbox" checked></label>
+</div>
+<p class="tip">Опоры и нарезка используют текущие профили. Группы сохраняют взаимное положение деталей.</p>
+<button id="runBatch" type="button" disabled>Подготовить и нарезать</button>
+<button id="cancelBatch" type="button" hidden>Отменить партию</button>
+</details>
+</section>
+</div>
+<div id="sideLayers" role="tabpanel" aria-labelledby="sideLayersTab" hidden>
+<div id="layerParameters">
+<h2>Параметры нарезки</h2>
+<div id="fieldsLayers" class="parameter-rows">
+<label><span>Высота слоя, мм</span><input id="layer" type="number" required min="0.01" max="0.2" step="any"></label>
+<label><span>Переходные слои</span><input id="transition_layers" type="number" required min="0" max="100" step="1"></label>
+<label><span>Линейная усадка, %<small>Поправка при нарезке по всем осям.</small></span><input id="shrinkage" type="number" required min="0" max="20" step="any"></label>
+</div>
+<details class="sidebar-section">
+<summary>Сглаживание и полутона</summary>
+<div class="parameter-rows">
+<label><span>Размытие контуров XY<small>Число проходов фильтра 3 × 3.</small></span><input id="aaBlur" type="number" required min="0" max="8" step="1"></label>
+<label><span>Нижняя граница полутонов</span><input id="aaMin" type="number" required min="0" max="255" step="1"></label>
+<label><span>Верхняя граница полутонов</span><input id="aaMax" type="number" required min="0" max="255" step="1"></label>
+<label><span>Коррекция кромок, γ</span><input id="gammaCorrection" type="number" required min="0" max="1" step="any" title="1 — исходные полутона, 0 — чёрно-белая маска. Меньшая гамма усиливает засветку кромок."></label>
+</div>
+</details>
+<details class="sidebar-section" id="timeCalibrationSection">
+<summary>Калибровка прогноза времени</summary>
+<div class="parameter-rows">
+<label><span>Поправка, с на слой</span><input id="timeCalibration" type="number" required min="-300" max="300" step="any"></label>
+<label><span>Исходный прогноз замера, с</span><input id="calibrationPredicted" type="number" min="0" step="any" required></label>
+<label><span>Фактическое время, с</span><input id="calibrationActual" type="number" min="0" step="any" required></label>
+<label><span>Слоёв в замере</span><input id="calibrationLayers" type="number" min="1" step="1" required></label>
+</div>
+<p class="tip">Для расчёта по замеру используйте прогноз при нулевой поправке.</p>
+<button type="button" id="calculateTimeCalibration">Рассчитать поправку</button>
+</details>
+<details class="sidebar-section" id="modelDoseSection">
+<summary>Профили дозы моделей CTB</summary>
+<p class="tip">Слой засвечивается один раз. Время задаёт самая длинная экспозиция, короткие дозы кодируются полутонами маски. Назначьте профиль в настройках модели.</p>
+<div id="modelDoseList"></div>
+<button type="button" id="addModelDose">Добавить профиль дозы</button>
+<template id="modelDoseTemplate"><section class="parameter-rows">
+<label><span>Название профиля дозы</span><input data-dose="name" type="text" required maxlength="80"></label>
+<label><span>Экспозиция нижних слоёв, с</span><input data-dose="bottomExposure" type="number" min="1" max="300" step="any" placeholder="Общая"></label>
+<label><span>Экспозиция обычных слоёв, с</span><input data-dose="normalExposure" type="number" min="1" max="120" step="any" placeholder="Общая"></label>
+<label><span>Гамма кромок модели</span><input data-dose="gamma" type="number" min="0" max="1" step="any" placeholder="Общая"></label>
+<label><span>Яркость нижних слоёв, %</span><input data-dose="bottom" type="number" required min="1" max="100" step="1"></label>
+<label><span>Яркость обычных слоёв, %</span><input data-dose="normal" type="number" required min="1" max="100" step="1"></label>
+<button type="button">Удалить профиль дозы</button>
+</section></template>
+</details>
+<details class="sidebar-section" id="motionSection" hidden>
+<summary>Движение платформы</summary>
+<label><span>Свой цикл движения</span><input id="customMotion" type="checkbox"></label>
+<div id="motionFields" hidden></div>
+<div id="adaptiveLiftSection" class="parameter-rows" hidden>
+<label><span>Адаптивный подъём</span><input id="adaptiveLift" type="checkbox"></label>
+<p class="tip" id="adaptiveLiftNote"></p>
+<div id="adaptiveLiftFields" hidden>
+<label><span>Площадь для максимальной поправки, % экрана</span><input id="adaptiveLiftArea" type="number" min="0.01" max="100" step="any" required></label>
+<label><span>Добавить к первому подъёму, мм</span><input id="adaptiveLiftExtra" type="number" min="0.01" max="100" step="any" required></label>
+<label><span>Скорость первого подъёма, % исходной</span><input id="adaptiveLiftSpeed" type="number" min="1" max="100" step="any" required></label>
+</div>
+</div>
+</details>
+<details class="sidebar-section" id="layerRuleSection">
+<summary>Параметры по диапазонам</summary>
+<p class="tip">Для обычных слоёв CTB применяется первый подходящий диапазон. Нижние и переходные слои используют профиль смолы.</p>
+<div id="layerRuleList"></div>
+<button type="button" id="addLayerRule">Добавить диапазон</button>
+<template id="layerRuleTemplate"><section class="parameter-rows">
+<label><span>Условие</span><select data-rule="kind"><option value="height">Высота слоя Z</option><option value="area">Засвеченная площадь</option></select></label>
+<label><span>От, мм</span><input data-rule="min" type="number" min="0" step="any" required></label>
+<label><span>До, мм</span><input data-rule="max" type="number" min="0" step="any" required></label>
+<label><span>Экспозиция, с</span><input data-rule="exposure" type="number" min="1" max="120" step="any" required></label>
+<label><span>Пауза до засветки, с</span><input data-rule="rest" type="number" min="0" max="120" step="any" required></label>
+<button type="button">Удалить диапазон</button>
+</section></template>
+</details>
+</div>
+<button type="button" id="openLayerPreview" disabled>Открыть слои принтера</button>
+</div>
+<div id="sideSupports" role="tabpanel" aria-labelledby="sideSupportsTab" hidden>
+<div id="fieldsSupports">
+<div class="parameter-rows">
+<label><span>Режим опор</span><select id="mode"><option value="auto">Авто</option><option value="manual">Ручные точки</option><option value="none">Без опор</option></select></label>
+</div>
+<button type="button" id="placeSupportPoints" hidden>Поставить точки</button>
+<button type="button" id="preview" disabled>Рассчитать опоры</button>
+<div class="parameter-rows" id="supportDisplayOptions" hidden>
+  <label for="supportDisplayMode"><span>Вид опор</span><select id="supportDisplayMode" disabled>
+    <option value="full">Все опоры</option>
+    <option value="tops">Верхние сегменты</option>
+    <option value="contacts">Только контакты</option>
+  </select></label>
+</div>
+<button type="button" id="editAutoSupportStems" hidden>Перейти к правке стоек</button>
+<p id="supportStemHint" class="tip" hidden>Щёлкните по стволу стойки, чтобы изменить её диаметр.</p>
+<section id="supportStemEditor" aria-labelledby="supportStemTitle" hidden>
+  <div class="parameter-rows">
+    <label><span id="supportStemTitle">Диаметр выбранной стойки, мм<small id="supportStemSource"></small></span><input id="supportStemDiameter" type="number" min="0.1" max="15" step="any" required aria-describedby="supportStemSource"></label>
+  </div>
+  <div class="contact-actions">
+    <button type="button" id="applySupportStem">Применить</button>
+    <button type="button" id="resetSupportStem">Из профиля</button>
+    <button type="button" id="closeSupportStem">Закрыть</button>
+  </div>
+</section>
+<button type="button" id="islandContact" hidden>Добавить точку…</button>
+<p id="manualSupportHint" class="tip" hidden>Щёлкните по модели, чтобы поставить точку опоры.</p>
+<div id="contacts" hidden>
+  <span id="count"></span>
+  <button id="undo" title="Убрать последнюю точку" aria-label="Убрать последнюю точку"><svg aria-hidden="true"><use href="#undoPointIcon"/></svg></button>
+  <button id="store">Сохранить точки</button>
+</div>
+<button type="button" id="editSupportContacts" aria-expanded="false" aria-controls="contactEditor" hidden>Править контакты…</button>
+<section id="contactEditor" aria-label="Правка контактов опор" hidden>
+  <button type="button" id="contactBatchMode" aria-pressed="false" aria-controls="contactBatchEditor">Выбрать несколько</button>
+  <div id="singleContactEditor">
+    <div class="parameter-rows">
+      <label><span>Контакт №</span><input id="contactIndex" type="number" min="1" step="1"></label>
+      <label><span>Ø наконечника, мм</span><input id="contactTip" type="number" min="0.1" max="2" step="any" placeholder="Из профиля"></label>
+    </div>
+    <div class="contact-actions">
+      <button type="button" id="moveContact" aria-pressed="false">Перенести</button>
+      <button type="button" id="deleteContact">Удалить контакт</button>
+    </div>
+    <div id="lowerContactFields" class="parameter-rows" hidden>
+      <label><span>Нижний контакт с моделью</span><select id="lowerContactShape">
+        <option value="0">Из профиля</option><option value="1">Цилиндр</option>
+        <option value="2">Конус</option><option value="3">Шар</option>
+      </select></label>
+      <label><span>Диаметр, мм</span><input id="lowerContactDiameter" type="number" min="0.1" max="5" step="any" value="0.5" required></label>
+      <label><span>Глубина, мм</span><input id="lowerContactDepth" type="number" min="0" max="5" step="any" value="0.12" required></label>
+      <label><span>Число точек</span><input id="lowerContactCount" type="number" min="1" max="8" step="1" value="1" required></label>
+    </div>
+    <p id="contactHint" class="tip" role="status"></p>
+  </div>
+  <div id="contactBatchEditor" hidden>
+    <div class="parameter-rows">
+      <label for="contactSelectionShape"><span>Форма выделения</span><select id="contactSelectionShape" aria-describedby="contactBatchHint contactSelectionModifiers">
+        <option value="box">Рамка</option>
+        <option value="polygon">Многоугольник</option>
+        <option value="lasso">Лассо</option>
+      </select></label>
+    </div>
+    <p id="contactBatchHint" class="tip"></p>
+    <p id="contactSelectionModifiers" class="tip">Shift добавляет, Ctrl переключает выделение. Esc отменяет контур.</p>
+    <p id="contactSelectionCount" role="status" aria-atomic="true">Выбрано контактов: 0</p>
+    <div class="parameter-rows">
+      <label><span>Ø наконечника, мм</span><input id="contactBatchTip" type="number" min="0.1" max="2" step="any" disabled></label>
+    </div>
+    <div class="contact-actions">
+      <button type="button" id="applyContactBatchTip" title="Применить диаметр к выбранным контактам" disabled>Применить</button>
+      <button type="button" id="resetContactBatchTip" title="Вернуть каждому выбранному контакту диаметр из профиля" disabled>Из профиля</button>
+    </div>
+    <div class="contact-actions">
+      <button type="button" id="deleteContactBatch" title="Удалить выбранные контакты" disabled>Удалить</button>
+      <button type="button" id="clearContactSelection" disabled>Снять выделение</button>
+    </div>
+    <p id="contactBatchNotice" class="tip" role="status"></p>
+  </div>
+</section>
+<details class="sidebar-section" id="supportRegions">
+  <summary>Добавить контакты по участку</summary>
+  <button type="button" id="projectionContacts" aria-pressed="false" aria-controls="regionOptions">По проекции</button>
+  <div class="contact-actions" role="group" aria-label="Выбрать участок">
+    <button type="button" id="faceContacts" aria-pressed="false" aria-controls="regionOptions">По грани</button>
+    <button type="button" id="edgeContacts" aria-pressed="false" aria-controls="regionOptions">По краю</button>
+  </div>
+  <div class="contact-actions" role="group" aria-label="Участки по высоте и наклону">
+    <button type="button" id="sectionContacts" aria-pressed="false" aria-controls="regionOptions">По сечению на Z</button>
+    <button type="button" id="findOverhangRegions" aria-pressed="false" aria-controls="regionOptions">Найти нависания</button>
+  </div>
+<div id="regionOptions" hidden>
+    <div class="parameter-rows">
+      <label id="regionHeightField" hidden><span>Высота Z до подъёма, мм</span><input id="regionHeight" type="number" min="0" step="any" required></label>
+      <label id="regionAngleField" hidden><span>Угол к столу, °</span><input id="regionAngle" type="number" min="1" max="89" step="1" value="45" required></label>
+      <label id="regionSpacingField"><span>Шаг контактов, мм</span><input id="regionSpacing" type="number" min="0.5" max="30" step="0.1" value="4" required></label>
+    </div>
+    <div id="projectionOptions" class="parameter-rows" hidden>
+      <label><span>Контур проекции</span><input id="projectionContour" type="checkbox" checked></label>
+      <label><span>Шаг контура, мм</span><input id="projectionContourStep" type="number" min="0.5" max="30" step="0.1" value="3" required></label>
+      <label><span>Заполнение проекции</span><input id="projectionFill" type="checkbox" checked></label>
+      <label><span>Шаг заполнения, мм</span><input id="projectionFillStep" type="number" min="0.5" max="30" step="0.1" value="5" required></label>
+    </div>
+    <div id="regionNavigation" role="group" aria-label="Обзор нависающих зон" hidden>
+      <div class="contact-actions">
+        <button type="button" id="regionPrevious" title="Предыдущая зона">Назад</button>
+        <button type="button" id="regionNext" title="Следующая зона">Далее</button>
+      </div>
+      <button type="button" id="regionFocus">Приблизить зону</button>
+    </div>
+    <p id="regionStatus" class="tip" role="status"></p>
+    <button type="button" id="regionCalculate" hidden>Рассчитать автоопоры</button>
+    <div class="contact-actions">
+      <button type="button" id="regionApply">Добавить контакты</button>
+      <button type="button" id="regionCancel">Закрыть</button>
+    </div>
+  </div>
+</details>
+<details id="supportCoverage" class="sidebar-section">
+<summary>Карта опор и нависания</summary>
+<button type="button" id="overhangs" aria-pressed="false" title="Подсветить нижние поверхности под углом до 45° к столу">Нависания до 45°</button>
+<div class="parameter-rows">
+<label><span>Радиус покрытия, мм</span><input id="coverageRadius" type="number" min="0.5" max="20" step="any" value="3" required></label>
+</div>
+<p id="coverageStatus" class="tip" role="status"></p>
+<button id="coveragePreview" type="button" hidden>Рассчитать автоопоры</button>
+</details>
+<details class="sidebar-section" id="supportLinksPanel" hidden>
+  <summary>Ветви и связи</summary>
+  <p id="supportLinkInstruction" class="tip">Рассчитайте и покажите прямые стойки в режиме «Ручные точки».</p>
+  <div class="contact-actions" role="group" aria-label="Ручное крепление">
+    <button id="buildBranch" type="button" aria-pressed="false" disabled>Ветвь</button>
+    <button id="buildBrace" type="button" aria-pressed="false" disabled>Связь стоек</button>
+  </div>
+  <div id="supportLinkSteps" hidden>
+    <p id="supportLinkHint" class="tip" role="status"></p>
+    <div class="contact-actions">
+      <button id="confirmSupportLink" type="button" disabled>Добавить</button>
+      <button id="cancelSupportLink" type="button">Закрыть</button>
+    </div>
+    <button id="restartSupportLink" type="button">Выбрать заново</button>
+  </div>
+  <div id="supportLinkList" hidden>
+    <div class="parameter-rows"><label><span>Крепление</span><select id="supportLinkIndex"></select></label></div>
+    <button id="removeSupportLink" type="button">Удалить крепление</button>
+  </div>
+</details>
+<details class="sidebar-section" id="mirrorSupportPanel">
+  <summary>Зеркальные опоры</summary>
+  <p id="mirrorSupportInstruction" class="tip">Выберите одну модель.</p>
+  <button id="findSymmetryPlanes" type="button" disabled>Найти плоскости симметрии</button>
+  <div class="parameter-rows"><label><span>Плоскость отражения</span>
+    <select id="mirrorContactAxis"><option value="0">YZ через центр</option><option value="1">XZ через центр</option></select>
+  </label></div>
+  <button id="mirrorContacts" type="button" disabled>Отразить контакты и связи</button>
+</details>
+<details id="supportSettings" class="sidebar-section">
+<summary>Параметры опор и подложки</summary>
+<div class="parameter-rows">
+<label><span>Форма</span><select id="supportStyle"><option value="pillar">Прямые стойки</option><option value="tree">Дерево</option></select></label>
+<label id="densityField"><span>Плотность точек, %</span><input id="supportDensity" required type="number" min="1" max="10000" step="1" value="100"></label>
+</div>
+<div class="support-diameters">
+<label><span>Ø стойки, мм</span><input id="pillarDiameter" aria-label="Диаметр стойки, мм" type="number" required min="0.1" max="15" step="any"></label>
+<label><span>Ø контакта, мм</span><input id="diameter" aria-label="Диаметр контакта, мм" type="number" required min="0.1" max="2" step="any"></label>
+</div>
+<p id="resinContactValue" class="tip" hidden></p>
+<details class="sidebar-section"><summary>Размещение</summary>
+<div class="parameter-rows">
+<label><span>Начало опор</span><select id="buildPlateOnly"><option value="0">Стол и модель</option><option value="1">Только на столе</option></select></label>
+<label><span>Подъём модели, мм</span><input id="elevation" type="number" required min="0" max="100" step="any"></label>
+<label class="straight-support-param"><span>Зазор между стойкой и моделью, мм</span><input id="supportClearance" type="number" required min="0" max="30" step="any" value="0"></label>
+<label class="straight-support-param"><span>Предельное смещение наконечника, мм</span><input id="maxTipOffset" type="number" required min="0" max="30" step="any" value="0"></label>
+<label><span>Диагональные связи</span><input id="bracing" type="checkbox"></label>
+<label><span>Диаметр раскоса, мм</span><input id="braceDiameter" type="number" min="0.1" max="15" step="any" placeholder="Авто"></label>
+<label><span>Начало от стола, мм</span><input id="braceStartHeight" type="number" min="0" max="300" step="any" placeholder="Авто"></label>
+<label><span>Макс. пролёт XY, мм</span><input id="braceXyInterval" type="number" min="0.5" max="100" step="any" placeholder="Авто · 10"></label>
+<label><span>Шаг узлов Z, мм</span><input id="braceZInterval" type="number" min="0.5" max="100" step="any" placeholder="Авто"></label>
+</div>
+</details>
+<details class="sidebar-section"><summary>Наконечник и основание</summary>
+<div class="parameter-rows">
+<label><span>Длина наконечника, мм</span><input id="headWidth" type="number" min="0" max="20" step="any" placeholder="Авто"></label>
+<label><span>Глубина контакта, мм</span><input id="penetration" type="number" required min="0" max="5" step="any"></label>
+<label><span>Диаметр основания, мм<small>0 — автоматически</small></span><input id="baseDiameter" type="number" required min="0" max="30" step="any"></label>
+<label><span>Высота основания, мм</span><input id="baseHeight" type="number" min="0" max="30" step="any" placeholder="Авто"></label>
+</div>
+</details>
+<div class="parameter-rows support-option">
+<label><span>Полые стволы</span><input id="hollowStems" title="С дренажом снизу и сверху" type="checkbox"></label>
+<label class="stem-param" hidden><span>Диаметр от, мм</span><input id="stemMinDiameter" type="number" min="0.2" max="100" step="any" placeholder="Авто · 6"></label>
+<label class="stem-param" hidden><span>Толщина стенки, мм</span><input id="stemWall" type="number" min="0.1" max="50" step="any" placeholder="Авто · ¼ диаметра"></label>
+<label class="stem-param" hidden><span>Размер окна дренажа, мм</span><input id="stemDrainSize" title="Ширина и высота прямого участка окна" type="number" min="0.2" max="50" step="any" placeholder="Авто"></label>
+</div>
+<div class="parameter-rows support-option">
+<label><span>Нижний контакт с моделью</span><select id="profileLowerContactShape">
+  <option value="0">Стандартный</option><option value="1">Цилиндр</option>
+  <option value="2">Конус</option><option value="3">Шар</option>
+</select></label>
+<label class="lower-contact-param" hidden><span>Диаметр нижнего контакта, мм</span><input id="profileLowerContactDiameter" type="number" min="0.1" max="5" step="any" value="0.5" required></label>
+<label class="lower-contact-param" hidden><span>Глубина нижнего контакта, мм</span><input id="profileLowerContactDepth" type="number" min="0" max="5" step="any" value="0.12" required></label>
+<label class="lower-contact-param" hidden><span>Число нижних контактов</span><input id="profileLowerContactCount" type="number" min="1" max="8" step="1" value="1" required></label>
+<label><span>Подложка</span><select id="raftStyle"><option value="none">Нет</option><option value="honeycomb">Соты</option><option value="grid">Сетка</option><option value="plate">Пластина</option><option value="linear">Полосы</option></select></label>
+<label class="raft-param" data-raft-styles="plate" hidden><span>Площадь верха от проекции, %</span><input id="raftArea" type="number" min="1" max="500" step="any" value="100" required></label>
+<label class="raft-param" hidden><span>Толщина, мм</span><input id="raftThickness" type="number" required min="0.1" max="10" step="any" value="1"></label>
+<div class="raft-param margin-row" hidden>
+<label for="raftMargin" id="raftMarginLabel"><span>Запас вокруг опор, мм</span></label>
+<input type="range" id="raftMarginSlider" aria-labelledby="raftMarginLabel" min="0" max="50" step="0.1" value="1">
+<input id="raftMargin" type="number" required min="0" max="50" step="any" value="1">
+</div>
+<label class="raft-param" hidden><span>Скос края, °</span><input id="raftSlope" type="number" required min="10" max="80" step="any" value="45"></label>
+<label class="raft-param" data-raft-styles="grid honeycomb linear" hidden><span>Просвет, мм</span><input id="gridOpening" type="number" required min="0.1" max="20" step="any" value="2"></label>
+<label class="raft-param" data-raft-styles="grid honeycomb linear" hidden><span>Ширина стенки, мм</span><input id="gridSpacing" type="number" required min="0.1" max="10" step="any" value="1"></label>
+</div>
+<details class="sidebar-section" id="supportPasses">
+  <summary>Проходы автоопор</summary>
+  <p class="tip">Каждый проход добавляет контакты на свободные места. Совместимые ветви могут образовать общий ствол.</p>
+  <p id="supportPassesEmpty" class="tip">Без проходов действуют общие параметры автоопор.</p>
+  <div id="supportPassList"></div>
+  <button id="addSupportPass" type="button">Добавить проход</button>
+  <template id="supportPassTemplate">
+    <section>
+      <h3></h3>
+      <label><span>Настройки из профиля</span><select data-pass="profile"></select></label>
+      <label><span>Участки</span><select data-pass="target">
+        <option value="overhangs">Нависания</option><option value="islands">Острова</option>
+        <option value="both">Нависания и острова</option>
+      </select></label>
+      <label><span>Угол к столу, °</span><input data-pass="angle" type="number" required min="0" max="90" step="any"></label>
+      <label><span>Плотность, %</span><input data-pass="density" type="number" required min="1" max="10000" step="1"></label>
+      <label><span>Ø контакта, мм</span><input data-pass="diameter" type="number" required min="0.1" max="2" step="any"></label>
+      <details class="sidebar-section">
+        <summary>Форма и размеры опор</summary>
+        <div class="parameter-rows">
+          <label><span>Форма</span><select data-pass="supportStyle"><option value="pillar">Прямые стойки</option><option value="tree">Дерево</option></select></label>
+          <label><span>Начало опор</span><select data-pass="buildPlateOnly"><option value="false">Стол и модель</option><option value="true">Только на столе</option></select></label>
+          <label><span>Ø стойки, мм</span><input data-pass="pillarDiameter" type="number" required min="0.1" max="15" step="any"></label>
+          <label><span>Зазор между стойкой и моделью, мм</span><input data-pass="supportClearance" type="number" min="0" max="30" step="any" placeholder="Из профиля"></label>
+          <label><span>Предельное смещение наконечника, мм</span><input data-pass="maxTipOffset" type="number" min="0" max="30" step="any" placeholder="Из профиля"></label>
+          <label><span>Глубина контакта, мм</span><input data-pass="penetration" type="number" required min="0" max="5" step="any"></label>
+          <label><span>Длина наконечника, мм</span><input data-pass="headWidth" type="number" min="0" max="20" step="any" placeholder="Авто"></label>
+          <label><span>Ø основания, мм</span><input data-pass="baseDiameter" type="number" required min="0" max="30" step="any"></label>
+          <label><span>Высота основания, мм</span><input data-pass="baseHeight" type="number" min="0" max="30" step="any" placeholder="Авто"></label>
+          <label><span>Диагональные связи</span><input data-pass="bracing" type="checkbox"></label>
+        </div>
+      </details>
+      <div class="contact-actions">
+        <button data-pass="up" type="button" title="Выполнить этот проход раньше">Выше</button>
+        <button data-pass="down" type="button" title="Выполнить этот проход позже">Ниже</button>
+        <button data-pass="remove" type="button" title="Убрать этот проход">Удалить</button>
+      </div>
+    </section>
+  </template>
+</details>
+</details>
+</div>
+</div>
+<div id="sideHollow" role="tabpanel" aria-labelledby="sideHollowTab" hidden>
+<div id="fieldsHollow">
+<div class="parameter-rows">
+<label><span>Толщина стенки, мм<small>0 — без полости</small></span><input id="hollow" type="number" required min="0" max="20" step="any" value="0"></label>
+</div>
+<div class="drain-actions">
+<button id="drainMode" type="button" title="Левый щелчок добавляет отверстие, правый щелчок по центру отверстия удаляет его">Поставить отверстия</button>
+</div>
+<p id="drainHint" class="tip" hidden>Левый щелчок ставит отверстие, правый удаляет его.</p>
+<p id="drainCount" class="tip" hidden></p>
+<button id="inspectCavities" type="button" disabled>Проверить полости</button>
+<section id="cavityDiagnostics" class="geometry-panel" aria-label="Проверка полостей" hidden>
+<p id="cavityStatus" role="status"></p>
+<select id="cavityIssue" aria-label="Замкнутые полости"></select>
+<div class="geometry-actions">
+<button id="focusCavity" type="button">Показать</button>
+<button id="drainCavity" type="button">К разметке дренажа</button>
+</div>
+</section>
+<details class="sidebar-section" id="drainSettings">
+<summary>Параметры дренажа</summary>
+<div class="parameter-rows">
+<label><span>Автодренаж</span><input id="autoDrain" title="Отверстие внизу каждой полости" type="checkbox"></label>
+<label><span>Диаметр дренажа, мм</span><input id="drainDiameter" type="number" required min="0.2" max="20" step="any" value="2"></label>
+<label><span>Глубина дренажа, мм</span><input id="drainDepth" type="number" required min="0.1" max="50" step="any" value="6"></label>
+<details class="sidebar-section" id="drainGeometryFields">
+<summary>Форма ручных отверстий</summary>
+<div class="parameter-rows">
+<label><span>Сечение</span><select id="drainSides"><option value="20">Круглое</option><option value="3">Треугольное</option><option value="4">Квадратное</option><option value="6">Шестиугольное</option><option value="8">Восьмиугольное</option><option value="0">Своё число сторон</option></select></label>
+<label hidden><span>Число сторон<small>Целое от 3 до 64</small></span><input id="drainCustomSides" type="number" required min="3" max="64" step="1" value="5" disabled></label>
+<label><span>Поворот сечения, °</span><input id="drainRotation" type="number" required min="-360" max="360" step="any" value="0"></label>
+<label><span>Диаметр на конце, мм<small>Пусто — одинаковый диаметр</small></span><input id="drainTip" type="number" min="0.2" max="20" step="any"></label>
+<label><span>Сквозное</span><input id="drainThrough" type="checkbox" title="До противоположной стороны выбранной модели"></label>
+<label><span>Ограничить глубину<small>Для сквозных отверстий</small></span><input id="drainLimitDepth" type="checkbox" disabled title="Сверлить до противоположной стороны модели, максимум на заданную глубину"></label>
+</div>
+</details>
+<label><span>Направление новых отверстий</span><select id="drainDirection"><option value="normal">По нормали к поверхности</option><option value="view">Вдоль взгляда</option></select></label>
+<label><span>Посадочный зазор, мм на сторону<small>Для пробок и крышки дна</small></span><input id="plugClearance" type="number" required min="0" max="10" step="any" value="0.15"></label>
+</div>
+<button id="clearDrains" type="button" hidden>Удалить все отверстия</button>
+</details>
+<details class="sidebar-section" id="cavityLattice">
+<summary>Решётка внутри полости</summary>
+<div class="parameter-rows">
+<label><span>Диагональная решётка</span><input id="cavitySupports" type="checkbox" title="Заполнить полость перекрёстными стержнями под углом 45°"></label>
+<label id="cavitySpacingField" hidden><span>Шаг решётки, мм</span><input id="cavitySpacing" type="number" required min="1" max="30" step="any" value="4"></label>
+</div>
+</details>
+<details class="sidebar-section" id="cavityWallSettings">
+<summary>Качество полости</summary>
+<div class="parameter-rows">
+<label><span>Качество, 0–1</span><input id="hollowQuality" type="number" required min="0" max="1" step="0.05" value="0.5"></label>
+<label><span>Закрывать узкие полости, мм<small>До указанного диаметра. 0 — отключено.</small></span><input id="cavityClose" type="number" required min="0" max="20" step="any" value="0"></label>
+</div>
+</details>
+<details class="sidebar-section" id="drainPlugFields" hidden>
+<summary>Пробки отверстий</summary>
+<label><span>Отверстие для пробки</span><select id="drainPlug"></select></label>
+<button id="addDrainPlug" type="button">Добавить пробку на стол</button>
+<button id="exportDrainPlug" type="button">Сохранить пробку в STL…</button>
+</details>
+<details class="sidebar-section" id="cavityBlockFields">
+<summary>Сплошные блоки модели</summary>
+<p class="tip" id="cavityBlockHint">Выберите одну модель на столе.</p>
+<fieldset id="cavityBlockEditor" class="parameter-rows" aria-describedby="cavityBlockHint" hidden>
+<legend>Положение и размеры блока, мм</legend>
+<label><span>Блок</span><select id="cavityBlock"></select></label>
+<label><span>X</span><input id="cavityBlockX" type="number" min="0" max="1000" step="any" required value="0"></label>
+<label><span>Y</span><input id="cavityBlockY" type="number" min="0" max="1000" step="any" required value="0"></label>
+<label><span>Z</span><input id="cavityBlockZ" type="number" min="0" max="1000" step="any" required value="0"></label>
+<label><span>Ширина по X</span><input id="cavityBlockWidth" type="number" min="0.1" max="1000" step="any" required value="5"></label>
+<label><span>Глубина по Y</span><input id="cavityBlockDepth" type="number" min="0.1" max="1000" step="any" required value="5"></label>
+<label><span>Высота по Z</span><input id="cavityBlockHeight" type="number" min="0.1" max="1000" step="any" required value="5"></label>
+<div class="geometry-actions"><button id="saveCavityBlock" type="button">Добавить блок</button><button id="removeCavityBlock" type="button">Удалить блок</button></div>
+</fieldset>
+</details>
+<details class="sidebar-section" id="bakeCavityFields">
+<summary>Запекание полости в модель</summary>
+<div class="parameter-rows">
+<label><span>Геометрия</span><select id="bakeCavityMode"><option value="closed">Закрытая полость</option><option value="open">Открытое дно</option><option value="lattice">Диагональная решётка</option><option value="grid">Квадратные ячейки с проходами</option><option value="honeycomb">Соты с проходами</option><option value="outer">Снять внешний слой</option></select></label>
+<label id="bakeCavityMainField"><span>Оставить только основную полость</span><input id="bakeCavityMain" type="checkbox"></label>
+<label id="bakeCavityPlugsField"><span>Добавить вырезанные пробки на стол</span><input id="bakeCavityPlugs" type="checkbox" checked title="Крышка открытого дна и пробки сливных отверстий с выбранным посадочным зазором"></label>
+<label id="bakePitchField" hidden><span>Шаг заполнения, мм</span><input id="bakeCavityPitch" type="number" min="1" max="30" step="any" value="5" required></label>
+<div id="cellularFields" hidden>
+<label><span>Толщина перегородки, мм<small>Пусто — автоматически</small></span><input id="cellWeb" type="number" min="0.05" max="29.99" step="any"></label>
+<label><span>Диаметр прохода, мм</span><input id="cellGateDiameter" type="number" min="0.2" max="20" step="any" value="1.5" required></label>
+<label><span>Отступ первого прохода, мм<small>От дна полости до края отверстия</small></span><input id="cellGateStart" type="number" min="0" max="1000" step="any" value="0" required></label>
+<label><span>Шаг проходов по Z, мм</span><input id="cellGateSpacing" type="number" min="0.2" max="1000" step="any" value="4" required></label>
+</div>
+</div>
+<p class="tip">Для крышки выберите «Открытое дно». Для сливных пробок разметьте отверстия или включите автодренаж.</p>
+<button id="bakeCavity" type="button">Запечь полость</button>
+</details>
+</div>
+</div>
+</div>
+<div id="printActions" class="preset-actions" hidden><button id="importPrint" title="Импорт профиля печати из PrusaSlicer">Импорт из PrusaSlicer…</button><button id="savePrint">Сохранить</button></div>
+<div id="resinActions" class="preset-actions" hidden><button id="importResin" title="Импорт профиля смолы из PrusaSlicer">Импорт из PrusaSlicer…</button><button id="saveResin">Сохранить</button></div>
+</aside>
+<div class="scene-column">
+<main>
+<canvas id="plate" aria-hidden="true"></canvas><canvas id="view" tabindex="0" aria-describedby="hint" aria-label="Модель на печатном столе"></canvas><canvas id="repairOverlay" aria-hidden="true" hidden></canvas><div id="facePickOutline" aria-hidden="true" hidden></div>
+<svg id="facePickContour" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none">
+  <path fill="none" stroke="#342043" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path fill-rule="evenodd" fill-opacity=".15" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle r="4" stroke-width="1.5"/>
+</svg>
+<div id="sketchDimensionField" role="dialog" aria-label="Размер эскиза" hidden>
+  <label><input id="sketchDimensionValue" type="text" inputmode="decimal" autocomplete="off" aria-label="Размер в миллиметрах" aria-describedby="sketchDimensionError"><span id="sketchDimensionUnit">мм</span></label>
+  <p id="sketchDimensionError" role="status" hidden></p>
+</div>
+<div id="sceneScale" title="Масштаб в плоскости экрана"></div>
+<svg id="viewCube" viewBox="0 0 88 88" role="group" aria-label="Видовой куб" aria-describedby="cubeHelp"></svg>
+<span id="cubeHelp" hidden>Грань, ребро или угол задают ракурс. Стрелки выбирают направление, Enter переключает вид.</span>
+<span id="hint" hidden></span>
+<div id="selectionBox" aria-hidden="true" hidden></div>
+<svg id="gizmo" aria-hidden="true">
+  <g id="cutPlane" style="display:none"><polygon><title>Тяните край, чтобы сместить плоскость</title></polygon><path/><g id="cutPins"></g></g>
+  <g id="placementFaces"></g>
+  <g id="moveHandles">
+    <g data-axis="x"><path class="axisArrow" d="M 0 0 H 50 M 40 -5 L 50 0 40 5"/><path data-handle="x" d="M 0 0 H 50"/><text>X</text></g>
+    <g data-axis="y"><path class="axisArrow" d="M 0 0 H 50 M 40 -5 L 50 0 40 5"/><path data-handle="y" d="M 0 0 H 50"/><text>Y</text></g>
+    <circle r="4"/>
+  </g>
+  <g id="rotateHandle">
+    <g data-ring="X"><path class="far"/><path class="near"/><text>X</text></g>
+    <g data-ring="Y"><path class="far"/><path class="near"/><text>Y</text></g>
+    <g data-ring="Z"><path class="far"/><path class="near"/><text>Z</text></g>
+  </g>
+  <g id="scaleHandle">
+    <g class="gripX"><path/><g><rect class="grip-shape" x="-6" y="-6" width="12" height="12" rx="1"/><rect class="grip-hit" data-handle="sizeX" x="-12" y="-12" width="24" height="24"/><text y="-13">X</text></g></g>
+    <g class="gripY"><path/><g><rect class="grip-shape" x="-6" y="-6" width="12" height="12" rx="1"/><rect class="grip-hit" data-handle="sizeY" x="-12" y="-12" width="24" height="24"/><text y="-13">Y</text></g></g>
+    <g class="gripZ"><path/><g><rect class="grip-shape" x="-6" y="-6" width="12" height="12" rx="1"/><rect class="grip-hit" data-handle="sizeZ" x="-12" y="-12" width="24" height="24"/><text y="-13">Z</text></g></g>
+    <g class="grip"><path/><g><rect class="grip-shape" x="-6" y="-6" width="12" height="12" rx="1" transform="rotate(45)"/><rect class="grip-hit" data-handle="size" x="-12" y="-12" width="24" height="24"/><text y="-13">XYZ</text></g></g>
+  </g>
+</svg>
+<section id="orientation" aria-label="Точное преобразование" hidden>
+<div data-fields="move">
+  <div class="field-title">Положение от центра, мм</div>
+  <div class="transform-axes">
+    <label><span class="axis-tag axis-x">X</span><input id="posX" aria-label="Координата X в миллиметрах" type="number" step="any" value="0"></label>
+    <label><span class="axis-tag axis-y">Y</span><input id="posY" aria-label="Координата Y в миллиметрах" type="number" step="any" value="0"></label>
+  </div>
+</div>
+<div data-fields="rotate">
+  <div class="field-title">Поворот, °</div>
+  <div class="transform-axes">
+    <label><span class="axis-tag axis-x">X</span><input id="angleX" aria-label="Поворот вокруг X в градусах" type="number" step="any" value="0"></label>
+    <label><span class="axis-tag axis-y">Y</span><input id="angleY" aria-label="Поворот вокруг Y в градусах" type="number" step="any" value="0"></label>
+    <label><span class="axis-tag axis-z">Z</span><input id="angleZ" aria-label="Поворот вокруг Z в градусах" type="number" step="any" value="0"></label>
+  </div>
+  <button id="alignFaces" type="button" disabled>По грани другой модели</button>
+</div>
+<div data-fields="align" hidden>
+  <div class="field-title">Поворот по грани</div>
+  <p id="alignFaceStep" role="status"></p>
+  <p>Обе грани будут смотреть в одну сторону. Координаты X и Y сохранятся.</p>
+</div>
+<div data-fields="scale">
+  <table class="scale-grid" aria-label="Размер и масштаб по осям">
+    <thead><tr><th scope="col">Ось</th><th scope="col">Размер, мм</th><th scope="col">Масштаб, %</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><span class="axis-tag axis-x">X</span></th>
+        <td><input id="lengthX" aria-label="Размер X в миллиметрах" type="number" step="any" required></td>
+        <td><input id="scaleX" aria-label="Масштаб X в процентах" type="number" min=".01" max="10000" step="any" value="100"></td></tr>
+      <tr><th scope="row"><span class="axis-tag axis-y">Y</span></th>
+        <td><input id="lengthY" aria-label="Размер Y в миллиметрах" type="number" step="any" required></td>
+        <td><input id="scaleY" aria-label="Масштаб Y в процентах" type="number" min=".01" max="10000" step="any" value="100"></td></tr>
+      <tr><th scope="row"><span class="axis-tag axis-z">Z</span></th>
+        <td><input id="lengthZ" aria-label="Размер Z в миллиметрах" type="number" step="any" required></td>
+        <td><input id="scaleZ" aria-label="Масштаб Z в процентах" type="number" min=".01" max="10000" step="any" value="100"></td></tr>
+    </tbody>
+  </table>
+<label class="link-scale"><input id="linkScale" type="checkbox" checked> Сохранять пропорции</label>
+<button id="resetScale" type="button" disabled title="Установить 100 % по всем осям каждой выбранной модели">Вернуть масштаб 100 %</button>
+<div id="mirrorTools" role="group" aria-label="Зеркальное отражение по локальным осям модели">
+  <div class="mirror-tools"><span>Отразить по оси</span><button id="mirrorX" disabled aria-pressed="false" title="Отразить по локальной оси X модели">X</button><button id="mirrorY" disabled aria-pressed="false" title="Отразить по локальной оси Y модели">Y</button><button id="mirrorZ" disabled aria-pressed="false" title="Отразить по локальной оси Z модели">Z</button></div>
+  <label class="link-scale"><input id="mirrorKeepOriginal" type="checkbox" disabled> Сохранить оригинал</label>
+</div></div>
+<div data-fields="cut" id="cutFields" hidden>
+<fieldset class="cut-modes" aria-label="Способ разделения">
+  <label title="Автоматически разделить модель по оболочкам"><input id="cutShellMode" type="radio" name="cutMode" checked><span>По оболочкам</span></label>
+  <label title="Разрезать модель плоскостью"><input id="cutPlaneMode" type="radio" name="cutMode"><span>Плоскостью</span></label>
+</fieldset>
+<div id="cutManual" hidden>
+  <div class="cut-offset">
+    <label for="cutOffset">Смещение от центра, мм</label>
+    <input id="cutSlider" aria-label="Сместить плоскость разреза" type="range" min="-1" max="1" step="any" value="0">
+    <input id="cutOffset" type="number" step="any" value="0" required>
+  </div>
+  <details class="cut-angles"><summary>Углы плоскости <span id="cutAnglesValue"></span></summary>
+    <div class="cut-pair">
+      <label>Наклон, °<input id="cutTilt" type="number" min="0" max="180" step="any" value="0" required></label>
+      <label>Азимут, °<input id="cutAzimuth" type="number" min="-360" max="360" step="any" value="0" required></label>
+    </div>
+  </details>
+  <label class="cut-kind">Закладные<select id="cutConnector"><option value="none">Без закладных</option><option value="plug">Шип и гнездо</option><option value="dowel">Отдельный штифт</option><option value="pockets">Два гнезда</option></select></label>
+  <div id="cutPinFields" hidden>
+    <label class="cut-kind">Профиль<select id="cutProfile"><option value="round">Круг</option><option value="square">Квадрат</option><option value="hex">Шестигранник</option></select></label>
+    <div class="cut-pin-editor">
+      <div class="cut-pin-target"><select id="cutPinTarget" aria-label="Чьи размеры изменить"><option value="-1">Для новых закладных</option></select><button id="removeCutPin" type="button" disabled title="Удалить выбранную закладную (Delete)" aria-label="Удалить выбранную закладную"><svg aria-hidden="true"><use href="#removeIcon"/></svg></button></div>
+      <div class="cut-pair"><label><span id="cutSizeLabel">Диаметр, мм</span><input id="cutDiameter" type="number" min="0.01" step="any" value="3" required></label><label>Глубина, мм<input id="cutDepth" type="number" min="0.01" step="any" value="3" required></label></div>
+    </div>
+    <small id="cutPinHint" role="status"></small>
+    <label class="cut-inline" title="Зазор на сторону для всех закладных">Общий зазор, мм<input id="cutClearance" aria-label="Общий зазор на сторону, мм" type="number" min="0" step="any" value="0.15" required></label>
+  </div>
+  <label class="cut-check"><input type="checkbox" id="cutArrange" checked>Разложить на столе</label>
+</div>
+</div>
+<div data-fields="measure" hidden>
+  <label>Расстояние<select id="sceneMeasureKind"><option value="points">Между точками</option><option value="point-plane">От точки до плоскости</option><option value="planes">Между параллельными плоскостями</option></select></label>
+  <p id="sceneMeasureResult" role="status"></p>
+  <button id="resetSceneMeasure" type="button" disabled>Сбросить точки</button>
+</div>
+<div data-fields="texture" hidden>
+  <label>Узор<select id="texturePattern"><option value="knurl">Накатка</option><option value="hex">Соты</option><option value="waves">Волны</option><option value="png">PNG-карта высот</option></select></label>
+  <label>Глубина, мм<input id="textureDepth" type="number" min="0.01" max="3" step="any" value="0.3" required></label>
+  <label>Размер повтора, мм<input id="texturePitch" type="number" min="0.3" max="50" step="any" value="5" required></label>
+  <label>Область<select id="textureMask"><option value="all">Вся выбранная модель</option><option value="spot">Участок вокруг точки</option></select></label>
+  <label id="textureRadiusField" hidden>Радиус участка, мм<input id="textureRadius" type="number" min="0.5" max="200" step="any" value="10" required></label>
+  <p id="textureHint" role="status" hidden>Укажите центр участка на модели.</p>
+  <button id="bakeTexture" type="button">Запечь рельеф</button>
+</div>
+<div class="transform-actions"><button id="cancelTransform" type="button" title="Закрыть и вернуться в обзор (Esc)">Закрыть</button><button id="splitObjects" hidden disabled>Разделить</button><button id="applyCut" hidden disabled>Разрезать</button><button id="applyTransform" type="button">Применить</button></div>
+</section>
+<div class="scene-tool-rail">
+<div class="model-tools" id="modelTools" role="group" aria-label="Правка модели" hidden>
+  <button data-tool="orbit" title="Левая кнопка — вращать вид, зажатое колёсико — сдвигать" aria-label="Обзор"><svg aria-hidden="true"><use href="#orbitIcon"/></svg><span>Обзор</span></button>
+  <button data-tool="move" aria-controls="orientation" aria-expanded="false" title="Перемещение по столу" aria-label="Переместить"><svg aria-hidden="true"><use href="#moveIcon"/></svg><span>Переместить</span></button>
+  <button data-tool="rotate" aria-controls="orientation" aria-expanded="false" title="Поворот детали" aria-label="Повернуть"><svg aria-hidden="true"><use href="#rotateIcon"/></svg><span>Повернуть</span></button>
+  <button data-tool="scale" aria-controls="orientation" aria-expanded="false" title="Масштаб по одной или по всем осям" aria-label="Масштаб"><svg aria-hidden="true"><use href="#scaleIcon"/></svg><span>Масштаб</span></button>
+  <button data-tool="cut" aria-controls="orientation" aria-expanded="false" aria-label="Разделить" title="Разделить по оболочкам или плоскостью"><svg aria-hidden="true"><use href="#cutIcon"/></svg><span>Разделить</span></button>
+  <button data-tool="place" title="Положить выбранную грань на стол (F)" aria-keyshortcuts="F" aria-label="На грань"><svg aria-hidden="true"><use href="#faceIcon"/></svg><span>На грань</span></button>
+  <button data-tool="points" hidden title="Точки опоры" aria-label="Точки опоры"><svg aria-hidden="true"><use href="#contactIcon"/></svg><span>Точки опоры</span></button>
+  <button data-tool="measure" aria-controls="orientation" aria-expanded="false" title="Измерить модель в миллиметрах" aria-label="Измерить"><svg aria-hidden="true"><use href="#rulerIcon"/></svg><span>Измерить</span></button>
+  <button data-tool="texture" aria-controls="orientation" aria-expanded="false" title="Нанести печатаемый рельеф" aria-label="Рельеф"><svg aria-hidden="true"><use href="#textureIcon"/></svg><span>Рельеф</span></button>
+</div>
+</div>
+<div class="sketch-tool-rail" id="sketchToolbar" role="toolbar" aria-label="Инструменты моделирования" hidden>
+<button type="button" id="cadToolSketch" aria-label="Новый эскиз" title="Новый эскиз"><svg aria-hidden="true"><use href="#editIcon"/></svg><span>Эскиз</span></button>
+<button type="button" id="cadToolFaceSketch" aria-label="Эскиз на грани" title="Эскиз на грани" aria-pressed="false"><svg aria-hidden="true"><use href="#faceIcon"/></svg><span>Эскиз на грани</span></button>
+<button type="button" id="cadToolTangentPlane" aria-label="Касательная плоскость" title="Касательная плоскость" aria-pressed="false"><svg aria-hidden="true"><use href="#tangentPlaneIcon"/></svg><span>Касательная плоскость</span></button>
+<button type="button" id="cadToolWrap" aria-label="Обёртка" title="Обёртка"><svg aria-hidden="true"><use href="#cadWrapIcon"/></svg><span>Обёртка</span></button>
+<button type="button" id="cadToolOrbit" aria-label="Обзор" title="Обзор" aria-pressed="false"><svg aria-hidden="true"><use href="#orbitIcon"/></svg><span>Обзор</span></button>
+<button type="button" id="cadToolMove" aria-label="Переместить" title="Переместить" aria-pressed="false"><svg aria-hidden="true"><use href="#moveIcon"/></svg><span>Переместить</span></button>
+<button type="button" id="cadToolRotate" aria-label="Повернуть" title="Повернуть" aria-pressed="false"><svg aria-hidden="true"><use href="#rotateIcon"/></svg><span>Повернуть</span></button>
+<button type="button" id="cadToolScale" aria-label="Масштаб" title="Масштаб" aria-pressed="false"><svg aria-hidden="true"><use href="#scaleIcon"/></svg><span>Масштаб</span></button>
+<button type="button" id="cadToolChamfer" aria-label="Фаска" title="Фаска"><svg aria-hidden="true"><use href="#cadChamferIcon"/></svg><span>Фаска</span></button>
+<button type="button" id="cadToolFillet" aria-label="Скругление" title="Скругление"><svg aria-hidden="true"><use href="#cadFilletIcon"/></svg><span>Скругление</span></button>
+<button type="button" id="cadToolPattern" aria-label="Линейный массив" title="Линейный массив"><svg aria-hidden="true"><use href="#cadPatternIcon"/></svg><span>Линейный массив</span></button>
+<button type="button" id="cadToolCircularPattern" aria-label="Круговой массив" title="Круговой массив"><svg aria-hidden="true"><use href="#cadCircularPatternIcon"/></svg><span>Круговой массив</span></button>
+<button type="button" id="cadToolHole" aria-label="Отверстие" title="Отверстие"><svg aria-hidden="true"><use href="#cadHoleIcon"/></svg><span>Отверстие</span></button>
+<button type="button" id="cadToolBack" aria-label="Назад к эскизу" title="Назад к эскизу"><svg aria-hidden="true"><use href="#undoPointIcon"/></svg><span>К эскизу</span></button>
+<button type="button" id="cadToolPickEdge" aria-label="Выбрать рёбра" title="Выбрать рёбра" aria-pressed="false"><svg aria-hidden="true"><use href="#cadChamferIcon"/></svg><span>Выбрать рёбра</span></button>
+<button type="button" id="cadToolApply" aria-label="Применить" title="Применить"><svg aria-hidden="true"><use href="#checkIcon"/></svg><span>Применить</span></button>
+<button type="button" id="cadToolCloseEdge" aria-label="Закрыть обработку ребра" title="Закрыть обработку ребра"><svg aria-hidden="true"><use href="#sketchCancelIcon"/></svg><span>Закрыть</span></button>
+<button type="button" id="sketchToolLine" aria-label="Отрезок" title="Отрезок" aria-pressed="false"><svg aria-hidden="true"><use href="#sketchLineIcon"/></svg><span>Отрезок</span></button>
+<button type="button" id="sketchToolArc" aria-label="Дуга" title="Дуга" aria-pressed="false"><svg aria-hidden="true"><use href="#sketchArcIcon"/></svg><span>Дуга</span></button>
+<button type="button" id="sketchToolCircle" aria-label="Окружность" title="Окружность" aria-pressed="false"><svg aria-hidden="true"><use href="#sketchCircleIcon"/></svg><span>Окружность</span></button>
+<button type="button" id="sketchToolRectangle" aria-label="Прямоугольник" title="Прямоугольник по двум углам" aria-pressed="false"><svg aria-hidden="true"><use href="#sketchRectangleIcon"/></svg><span>Прямоугольник</span></button>
+<button type="button" id="sketchToolSlot" aria-label="Паз" title="Прямой паз по двум центрам и радиусу торцов" aria-pressed="false"><svg aria-hidden="true"><use href="#sketchSlotIcon"/></svg><span>Паз</span></button>
+<button type="button" id="sketchToolDistance" aria-label="Расстояние между точками" title="Расстояние между точками" aria-pressed="false"><svg aria-hidden="true"><use href="#sketchDistanceIcon"/></svg><span>Расстояние между точками</span></button>
+<button type="button" id="sketchToolAngle" aria-label="Угловой размер" title="Угловой размер" aria-pressed="false"><svg aria-hidden="true"><use href="#sketchAngleIcon"/></svg><span>Угловой размер</span></button>
+<button type="button" id="sketchToolGrid" aria-label="Привязка к сетке" title="Привязка к сетке" aria-pressed="false"><svg aria-hidden="true"><use href="#sketchGridIcon"/></svg><span>Сетка</span></button>
+<button type="button" id="sketchToolAdvance" aria-label="К выдавливанию" title="К выдавливанию"><svg aria-hidden="true"><use href="#sketchAdvanceIcon"/></svg><span>К выдавливанию</span></button>
+<button type="button" id="sketchToolCancel" aria-label="Отменить эскиз" title="Отменить эскиз"><svg aria-hidden="true"><use href="#sketchCancelIcon"/></svg><span>Отменить</span></button>
+</div>
+<div id="faceHint" hidden><span id="faceMessage" role="status"></span><button id="lowestFace" hidden></button></div>
+<output id="transformValue" hidden></output>
+<div class="view-tools camera-tools" role="group" aria-label="Управление видом">
+    <button id="iso" aria-label="Изометрия" aria-pressed="false" title="Изометрия"><svg aria-hidden="true"><use href="#cube"/></svg><span>Изометрия</span></button>
+    <button id="under" aria-label="Вид снизу" aria-pressed="false" title="Вид снизу"><svg aria-hidden="true"><use href="#bottomIcon"/></svg><span>Вид снизу</span></button>
+    <button id="fitBed" aria-label="Показать стол целиком" title="Показать стол целиком"><svg aria-hidden="true"><use href="#bedIcon"/></svg><span>Весь стол</span></button>
+</div>
+</main>
+<section id="modelingEditor" aria-labelledby="modelingTitle" hidden>
+<header class="modeling-heading">
+  <div class="modeling-heading-text">
+    <h2 id="modelingTitle">Моделирование</h2>
+    <p id="modelingContext" hidden></p>
+  </div>
+  <div id="modelingHeaderActions" role="group" aria-label="Действия операции" hidden>
+    <button type="button" class="modeling-primary-action" data-action="advance" data-rail-button="sketchToolAdvance" hidden><svg aria-hidden="true"><use href="#sketchAdvanceIcon"/></svg><span></span></button>
+    <button type="button" class="modeling-primary-action" data-action="apply" data-rail-button="cadToolApply" hidden><svg aria-hidden="true"><use href="#checkIcon"/></svg><span></span></button>
+    <button type="button" data-action="closeEdge" data-rail-button="cadToolCloseEdge" hidden><svg aria-hidden="true"><use href="#sketchCancelIcon"/></svg></button>
+    <button type="button" data-action="cancel" data-rail-button="sketchToolCancel" hidden><svg aria-hidden="true"><use href="#sketchCancelIcon"/></svg></button>
+  </div>
+  <button type="button" id="closeModeling" aria-controls="modelingOutline modelingFields" aria-expanded="true" aria-label="Свернуть инспектор" title="Свернуть инспектор"><svg aria-hidden="true"><use href="#forwardIcon"/></svg></button>
+</header>
+<div id="modelingPaneSwitch" class="cut-modes" role="group" aria-label="Панель моделирования">
+  <button type="button" id="modelingShowTree" aria-controls="modelingOutline" aria-pressed="true">Дерево</button>
+  <button type="button" id="modelingShowFields" aria-controls="modelingFields" aria-pressed="false">Параметры</button>
+</div>
+<div id="modelingOutline" aria-label="Объекты и история построения">
+<div id="modelingDraftRow" aria-live="polite" hidden>
+  <h3 id="modelingDraftName"></h3>
+  <p id="modelingDraftDetail" class="tip"></p>
+</div>
+<details class="sidebar-section" id="modelingFeatureList" hidden open><summary id="modelingFeatureTitle">История построения</summary>
+  <input id="modelingHistorySearch" type="search" aria-label="Поиск по дереву построения" aria-controls="modelingFeatureHistory" placeholder="Поиск по дереву" autocomplete="off" spellcheck="false">
+  <div id="modelingFeatureHistory" role="group" aria-label="Операции построения"></div>
+  <p id="modelingHistoryEmpty" role="status" class="tip" hidden>Операции не найдены</p>
+  <div id="modelingTipControls" hidden>
+    <label>Конечная операция<select id="modelingTip" title="Построить деталь до выбранной операции включительно"></select></label>
+    <button id="modelingTipEnd" type="button" hidden>Вернуть полное построение</button>
+  </div>
+</details>
+<details class="sidebar-section" id="modelingObjects" open><summary>Объекты на столе</summary>
+  <p id="modelingObjectCount" class="tip" role="status" hidden></p>
+  <p id="modelingObjectEmpty" class="tip">На этом столе пока нет объектов.</p>
+  <div id="modelingObjectList" role="group" aria-label="Объекты активного стола"></div>
+  <div id="modelingObjectPages" class="geometry-actions" hidden>
+    <button id="modelingObjectPrev" type="button" disabled>Назад</button>
+    <p id="modelingObjectPage" aria-live="polite"></p>
+    <button id="modelingObjectNext" type="button" disabled>Далее</button>
+  </div>
+  <button id="modelingClearSelection" type="button" disabled hidden>Снять выделение</button>
+</details>
+<div class="geometry-actions" aria-label="История правок стола">
+  <button id="modelingUndo" type="button" title="Отменить правку стола (Ctrl+Z)" disabled>Отменить</button>
+  <button id="modelingRedo" type="button" title="Повторить правку стола (Ctrl+Y)" disabled>Повторить</button>
+</div>
+<div class="geometry-actions" aria-label="Правка выбранных объектов">
+  <button id="modelingDuplicate" type="button" title="Дублировать выбранные объекты (Ctrl+D)" disabled>Дублировать</button>
+  <button id="modelingRemove" type="button" title="Удалить выбранные объекты (Delete)" disabled>Удалить</button>
+</div>
+</div>
+<div id="modelingFields">
+<p id="modelingFaceSketchHint" class="tip" role="status" tabindex="-1" hidden></p>
+<details class="sidebar-section" id="modelingFeatures" open><summary>Построение</summary>
+  <div id="modelingFeatureStart">
+    <button id="modelingStartSketch" data-rail-target type="button" disabled>Новый эскиз</button>
+  </div>
+  <div id="modelingWrapSetup" hidden>
+    <p id="modelingWrapHint" class="tip" role="status" tabindex="-1" hidden></p>
+    <label id="modelingWrapPlaneRow">Касательная плоскость<select id="modelingWrapPlane"></select></label>
+    <label id="modelingWrapProfileRow">Исходный профиль<select id="modelingWrapProfile"></select></label>
+    <button id="modelingWrapContinue" type="button">Открыть эскиз</button>
+  </div>
+  <div id="modelingSketchFields" hidden>
+    <label>Плоскость<select id="modelingSketchPlane">
+      <option value="XY">XY</option><option value="XZ">XZ</option><option value="YZ">YZ</option>
+    </select></label>
+    <label><span>Привязка к сетке</span><input id="sketchGridEnabled" type="checkbox"></label>
+    <label><span>Шаг сетки, мм</span><select id="sketchGridSize"><option value="0.1">0,1</option><option value="0.5">0,5</option><option value="1" selected>1</option><option value="2">2</option><option value="5">5</option><option value="10">10</option></select></label>
+    <label>Профиль<select id="modelingSketchShape">
+      <option value="polygon">Контуры</option><option value="rectangle">Прямоугольник</option><option value="circle">Круг</option>
+    </select></label>
+    <fieldset class="primitive-size" id="modelingSketchSizeFields"><legend>Размеры, мм</legend>
+      <label><span id="modelingSketchWidthLabel">Ширина u</span><input id="modelingSketchWidth" type="number" step="any" min="0" max="10000" required></label>
+      <label id="modelingSketchHeightRow">Высота v<input id="modelingSketchHeight" type="number" step="any" min="0" max="10000" required></label>
+    </fieldset>
+    <fieldset class="primitive-size" id="modelingSketchCenterFields"><legend>Центр, мм</legend>
+      <label>u<input id="modelingSketchU" type="number" step="any" min="-10000" max="10000" required></label>
+      <label>v<input id="modelingSketchV" type="number" step="any" min="-10000" max="10000" required></label>
+    </fieldset>
+    <label id="modelingSketchOffsetRow">Смещение плоскости, мм<input id="modelingSketchOffset" type="number" step="any" min="-10000" max="10000" required></label>
+    <button id="modelingDistanceStart" type="button" disabled>Расстояние между точками</button>
+    <div id="modelingDistanceForm" hidden>
+      <p class="tip" id="modelingDistanceHint" role="status"></p>
+      <label id="modelingDistanceValueRow" hidden>Расстояние, мм<input id="modelingDistanceValue" type="number" step="any" min="0"></label>
+      <div class="geometry-actions">
+        <button id="modelingDistanceApply" data-rail-target type="button" hidden disabled>Применить размер</button>
+        <button id="modelingDistanceCancel" data-rail-target type="button">Отменить</button>
+      </div>
+    </div>
+    <button id="modelingAngleStart" type="button" disabled>Угловой размер</button>
+    <div id="modelingAngleForm" hidden>
+      <p class="tip" id="modelingAngleHint" role="status"></p>
+      <label id="modelingAngleValueRow" hidden>Угол, °<input id="modelingAngleValue" type="number" step="any" min="0" max="180"></label>
+      <div class="geometry-actions">
+        <button id="modelingAngleApply" data-rail-target type="button" hidden disabled>Применить угол</button>
+        <button id="modelingAngleCancel" data-rail-target type="button">Отменить</button>
+      </div>
+    </div>
+    <div id="modelingPolygonFields" hidden>
+      <label id="modelingPolygonContourField">Контур<select id="modelingPolygonContour"></select></label>
+      <div class="geometry-actions">
+        <button id="modelingPolygonNewContour" type="button" disabled>Новый контур</button>
+        <button id="modelingPolygonRemoveContour" type="button" disabled>Удалить контур</button>
+      </div>
+      <div hidden>
+        <button id="modelingPolygonLine" type="button" disabled>Отрезок</button>
+        <button id="modelingPolygonCircle" type="button" disabled>Окружность</button>
+        <button id="modelingPolygonArc" type="button" disabled>Дуга по 3 точкам</button>
+        <button id="modelingPolygonRectangle" type="button" disabled>Прямоугольник</button>
+        <button id="modelingPolygonSlot" type="button" disabled>Паз</button>
+      </div>
+      <p id="modelingPolygonHint" class="tip" role="status"></p>
+      <button id="modelingPolygonCancelCurve" type="button" hidden>Отменить ввод</button>
+      <div id="modelingCircleFields" hidden>
+        <fieldset class="primitive-size"><legend>Окружность, мм</legend>
+          <label>u<input id="modelingCircleU" type="number" step="any" min="-10000" max="10000"></label>
+          <label>v<input id="modelingCircleV" type="number" step="any" min="-10000" max="10000"></label>
+          <label>Радиус<input id="modelingCircleRadius" type="number" step="any" min="0" max="10000"></label>
+        </fieldset>
+        <button id="modelingCircleApply" type="button" disabled>Добавить окружность</button>
+      </div>
+      <details class="sidebar-section" id="modelingConstraints">
+        <summary>Ограничения</summary>
+        <label>Связь<select id="modelingConstraintList"></select></label>
+        <p id="modelingConstraintTarget" class="tip"></p>
+        <label id="modelingConstraintType">Тип<select id="modelingConstraintKind">
+          <option value="horizontal">Горизонталь</option><option value="vertical">Вертикаль</option>
+          <option value="distanceU">Размер Δu</option><option value="distanceV">Размер Δv</option>
+          <option value="fixed">Фиксация точки</option>
+        </select></label>
+        <label id="modelingConstraintDistance"><span id="modelingConstraintAxis">Δu, мм</span><input id="modelingConstraintValue" type="number" step="any" min="-20000" max="20000"></label>
+        <fieldset class="primitive-size" id="modelingConstraintPoint" hidden><legend>Положение, мм</legend>
+          <label>u<input id="modelingConstraintU" type="number" step="any" min="-10000" max="10000"></label>
+          <label>v<input id="modelingConstraintV" type="number" step="any" min="-10000" max="10000"></label>
+        </fieldset>
+        <div class="geometry-actions">
+          <button id="modelingConstraintApply" type="button" disabled>Добавить связь</button>
+          <button id="modelingConstraintRemove" type="button" hidden>Удалить связь</button>
+        </div>
+        <p id="modelingConstraintHint" class="tip" role="status" hidden></p>
+      </details>
+      <div id="modelingPathFields">
+        <label id="modelingPolygonVertexField">Вершина<select id="modelingPolygonVertex"></select></label>
+        <fieldset class="primitive-size"><legend>Координаты вершины, мм</legend>
+          <label>u<input id="modelingPolygonU" type="number" step="any" min="-10000" max="10000" value="0"></label>
+          <label>v<input id="modelingPolygonV" type="number" step="any" min="-10000" max="10000" value="0"></label>
+        </fieldset>
+        <div class="geometry-actions">
+          <button id="modelingPolygonAdd" type="button" disabled>Добавить</button>
+          <button id="modelingPolygonMove" type="button" disabled>Переместить</button>
+        </div>
+        <div class="geometry-actions" id="modelingPolygonBoundaryActions">
+          <button id="modelingPolygonRemove" type="button" disabled>Удалить вершину</button>
+          <button id="modelingPolygonClose" type="button" disabled>Замкнуть контур</button>
+        </div>
+        <div id="modelingPolygonArcFields" hidden>
+          <label>Дуга<select id="modelingPolygonArcSegment"></select></label>
+          <label>Угол дуги, °<input id="modelingPolygonArcSweep" type="number" step="any" min="-360" max="360"></label>
+          <button id="modelingPolygonApplyArc" type="button" disabled>Применить угол</button>
+        </div>
+      </div>
+    </div>
+    <p id="modelingSketchAxes" class="tip"></p>
+    <button id="modelingSketchView" type="button" disabled>Вид на эскиз</button>
+    <canvas id="sketchProfile" aria-label="Эскиз контура" width="240" height="180"></canvas>
+    <button id="modelingContinueExtrusion" data-rail-target type="button" disabled hidden>Продолжить к выдавливанию</button>
+  </div>
+  <div id="modelingExtrudeFields" hidden>
+    <label>Результат<select id="modelingExtrudeOperation"></select></label>
+    <label id="modelingExtrudeExtentRow">Режим<select id="modelingExtrudeExtent"></select></label>
+    <label id="modelingExtrudeDepthRow"><span id="modelingExtrudeDepthLabel">Глубина, мм</span><input id="modelingExtrudeDepth" type="number" step="any" min="-10000" max="10000" required></label>
+    <label id="modelingExtrudeReverseDepthRow" hidden>Против оси, мм<input id="modelingExtrudeReverseDepth" type="number" step="any" min="0" max="10000" required disabled></label>
+    <p id="modelingExtrudeHint" class="tip">Отрицательная глубина меняет направление.</p>
+    <button id="modelingSketchBack" data-rail-target type="button">Назад к эскизу</button>
+    <button id="modelingApplyExtrusion" data-rail-target type="button" disabled>Выдавить</button>
+    <button id="modelingPatternFromSource" type="button" hidden disabled>Повторить вычитание</button>
+  </div>
+  <button id="modelingStartPattern" data-rail-target type="button" disabled>Линейный массив</button>
+  <button id="modelingStartCircularPattern" data-rail-target type="button" disabled>Круговой массив</button>
+  <div id="modelingPatternFields" hidden>
+    <label>Источник<select id="modelingPatternSource" disabled></select></label>
+    <label><span id="modelingPatternDirectionLabel">Локальное направление</span><select id="modelingPatternDirection" disabled>
+      <option value="+X">+X</option><option value="-X">−X</option>
+      <option value="+Y">+Y</option><option value="-Y">−Y</option>
+      <option value="+Z">+Z</option><option value="-Z">−Z</option>
+      <option value="custom">Произвольный вектор</option>
+    </select></label>
+    <fieldset id="modelingPatternVector" class="primitive-size" hidden><legend>Вектор направления</legend>
+      <label>X<input id="modelingPatternX" type="number" step="any" disabled></label>
+      <label>Y<input id="modelingPatternY" type="number" step="any" disabled></label>
+      <label>Z<input id="modelingPatternZ" type="number" step="any" disabled></label>
+    </fieldset>
+    <fieldset id="modelingPatternAxisOrigin" class="primitive-size" hidden><legend>Точка оси, мм</legend>
+      <label>X<input id="modelingPatternOriginX" type="number" step="any" min="-10000" max="10000" disabled></label>
+      <label>Y<input id="modelingPatternOriginY" type="number" step="any" min="-10000" max="10000" disabled></label>
+      <label>Z<input id="modelingPatternOriginZ" type="number" step="any" min="-10000" max="10000" disabled></label>
+    </fieldset>
+    <label id="modelingPatternSpacingRow">Шаг, мм<input id="modelingPatternSpacing" type="number" step="any" min="0" max="10000" required disabled></label>
+    <label id="modelingPatternAngleRow" hidden>Угол массива, °<input id="modelingPatternAngle" type="number" step="any" min="-360" max="360" required disabled></label>
+    <label>Количество с оригиналом<input id="modelingPatternCount" type="number" min="2" max="128" step="1" required disabled></label>
+    <p id="modelingPatternHint" class="tip" role="status" hidden></p>
+    <button id="modelingApplyPattern" data-rail-target type="button" disabled>Применить массив</button>
+  </div>
+  <div id="modelingEdgeFeatureFields" hidden>
+    <h3 id="modelingEdgeFeatureTitle">Обработка ребра</h3>
+    <label><span id="modelingEdgeFeatureLabel">Ширина, мм</span><input id="modelingEdgeFeatureSize" type="number" min="0" max="10000" step="any" required disabled></label>
+    <button id="pickEdgeFeatureSet" type="button" aria-pressed="false" disabled>Изменить набор рёбер</button>
+    <p id="modelingEdgeFeatureHint" class="tip" role="status" hidden></p>
+    <div id="modelingEdgeFeatureSelection" hidden>
+      <p id="modelingEdgeFeatureCount" class="tip" role="status"></p>
+      <label>Выбранные рёбра<select id="modelingEdgeFeatureSelections" disabled></select></label>
+      <div class="geometry-actions">
+        <button id="removeEdgeFeaturePick" type="button" disabled>Снять ребро</button>
+        <button id="clearEdgeFeaturePicks" type="button" disabled>Очистить</button>
+      </div>
+    </div>
+    <button id="modelingApplyEdgeFeature" data-rail-target type="button" disabled>Применить</button>
+  </div>
+  <p id="modelingCadPreviewStatus" class="tip" role="status" hidden></p>
+  <button id="modelingCancelFeature" data-rail-target type="button" hidden>Отменить построение</button>
+  <button id="modelingRemoveFeature" type="button" title="Удалить операцию из истории и перестроить деталь" hidden disabled>Удалить операцию</button>
+</details>
+<div id="modelingOtherFields">
+<details class="sidebar-section" name="model-operation" id="modelingHole"><summary>Положение отверстия</summary>
+<label>Модель-основа<select id="modelingHoleBase" disabled><option value="">Выберите модель</option></select></label>
+<label>Отсчёт<select id="modelingHoleReference" disabled>
+  <option value="bounds">От габаритов модели</option><option value="edges">По двум рёбрам</option>
+</select></label>
+<fieldset class="primitive-size"><legend>Расстояния до центра заготовки</legend>
+  <label id="modelingHoleXBoundary">Граница X<select id="modelingHoleXSide" disabled>
+    <option value="min">Левая (−X)</option><option value="max">Правая (+X)</option>
+  </select></label>
+  <label id="modelingHoleYBoundary">Граница Y<select id="modelingHoleYSide" disabled>
+    <option value="min">Ближняя (−Y)</option><option value="max">Дальняя (+Y)</option>
+  </select></label>
+  <button id="pickHoleEdgeX" type="button" aria-pressed="false" hidden>Выбрать первое ребро</button>
+  <button id="pickHoleEdgeY" type="button" aria-pressed="false" hidden>Выбрать второе ребро</button>
+  <label><span id="modelingHoleXLabel">Отступ по X, мм</span><input id="modelingHoleXOffset" type="number" min="0" step="any" required disabled></label>
+  <label><span id="modelingHoleYLabel">Отступ по Y, мм</span><input id="modelingHoleYOffset" type="number" min="0" step="any" required disabled></label>
+</fieldset>
+<p class="tip" id="holeEdgeGuide" hidden></p>
+<p id="modelingHoleHint" class="tip" role="status">Выберите заготовку отверстия на столе.</p>
+<p class="tip" role="status" id="modelingHolePreviewStatus" hidden></p>
+<button id="applyModelingHole" type="button" disabled>Переместить заготовку</button>
+</details>
+<details class="sidebar-section" name="model-operation" id="modelingDimensions"><summary>Размеры</summary>
+<fieldset class="primitive-size"><legend>Габариты по осям стола, мм</legend>
+  <label>X<input id="modelingSizeX" type="number" step="any" required disabled></label>
+  <label>Y<input id="modelingSizeY" type="number" step="any" required disabled></label>
+  <label>Z<input id="modelingSizeZ" type="number" step="any" required disabled></label>
+</fieldset>
+<label class="modeling-proportions"><input id="modelingKeepProportions" type="checkbox" disabled>Сохранять пропорции</label>
+<p id="modelingSizeHint" class="tip" role="status">Выберите модели на столе.</p>
+<p class="tip" role="status" id="modelingDimensionsPreviewStatus" hidden></p>
+<button id="applyModelingSize" type="button" disabled>Применить размеры</button>
+</details>
+<details class="sidebar-section primitive-tools" name="model-operation" id="modelingPrimitive"><summary>Примитив</summary>
+<label class="shape-field" for="primitiveKind">Форма
+  <select id="primitiveKind"><option value="cube">Куб</option><option value="cylinder">Цилиндр</option><option value="sphere">Сфера</option><option value="cone">Конус</option></select>
+</label>
+<fieldset class="primitive-size"><legend>Размер, мм</legend>
+<label>X<input id="primitiveX" type="number" min="0.01" max="10000" step="any" value="20" required></label>
+<label>Y<input id="primitiveY" type="number" min="0.01" max="10000" step="any" value="20" required></label>
+<label>Z<input id="primitiveZ" type="number" min="0.01" max="10000" step="any" value="20" required></label>
+</fieldset>
+<label><span>Действие</span><select id="primitiveOperation" aria-describedby="primitiveHint">
+<option value="separate">Добавить отдельно</option><option value="cutter">Заготовка отверстия</option>
+<option value="union">Объединить с моделью</option><option value="difference">Вычесть из модели</option><option value="intersection">Пересечь с моделью</option>
+</select></label>
+<p id="primitiveHint" class="tip" role="status">Фигура будет добавлена на стол.</p>
+<p class="tip" role="status" id="modelingPrimitivePreviewStatus" hidden></p>
+<button id="addPrimitive" type="button">Создать фигуру</button>
+</details>
+<details class="sidebar-section" name="model-operation" id="modelingEdge"><summary>Обработка ребра</summary>
+<label><span>Операция</span><select id="edgeOperation"><option value="chamfer">Фаска</option><option value="fillet">Скругление</option></select></label>
+<label><span id="edgeSizeLabel">Ширина, мм</span><input id="edgeSize" type="number" min="0.01" max="10000" step="any" value="1" required></label>
+<button id="pickModelEdge" type="button" aria-pressed="false" disabled>Выбрать рёбра</button>
+<p id="modelingEdgeCount" class="tip" role="status">Выбрано рёбер: 0</p>
+<label>Выбранные рёбра<select id="modelingEdgeSelections" disabled></select></label>
+<div class="geometry-actions">
+  <button id="removeModelEdge" type="button" disabled>Снять ребро</button>
+  <button id="clearModelEdges" type="button" disabled>Очистить</button>
+</div>
+<p id="edgeHint" class="tip" role="status">Выберите одну модель.</p>
+<p id="edgeCadPreviewStatus" class="tip" role="status" hidden></p>
+<button id="applyModelEdge" type="button" disabled>Применить</button>
+</details>
+<details class="sidebar-section" name="model-operation" id="booleanTools"><summary>Булевы операции</summary>
+  <label><span>Операция</span><select id="booleanOperation">
+    <option value="union">Объединение</option><option value="difference">Вычитание</option><option value="intersection">Пересечение</option>
+  </select></label>
+  <label><span>Основная модель</span><select id="booleanBase"></select></label>
+  <p id="booleanHint" class="tip">Выберите минимум две модели.</p>
+  <p class="tip" role="status" id="booleanToolsPreviewStatus" hidden></p>
+<button type="button" id="applyBoolean" disabled>Применить операцию</button>
+</details>
+</div>
+</div>
+</section>
+</div>
+</fieldset>
+<section id="layersPage" hidden aria-label="Предпросмотр нарезки">
+<div class="layer-header"><div class="layer-file"><svg aria-hidden="true"><use href="#layersIcon"/></svg><strong id="layerName">Предпросмотр нарезки</strong><span id="externalLayerNote" hidden>Внешний файл</span><button id="ownLayers" hidden>Своя нарезка</button></div>
+<div class="layer-checks" role="group" aria-label="Проверки нарезки">
+<div id="islandResults" hidden>
+<span id="islandStatus" role="status"></span><select id="islandList" hidden title="Остров: опора 0 %. Слабая опора: XY-перекрытие с предыдущим слоем больше 0 и меньше 20 % площади связной области. Порог яркости 50 %, первый слой исключён. Эвристика, не оценка прочности." aria-label="Перейти к острову или области со слабой опорой"></select>
+
+<button id="locateIsland" type="button" hidden title="Открыть вид снизу и отметить границы области на модели">На модели</button>
+<button id="removeSelectedIsland" type="button" hidden aria-haspopup="dialog" title="Сохранить копию с удалением выбранного острова">Удалить остров…</button>
+<select id="boundsList" hidden aria-label="Касания границ экрана" title="Слои с засветкой на краях экрана при пороге 50 %"></select>
+<select id="emptyLayerList" hidden aria-label="Перейти к пустому слою" title="Пустые слои без ненулевых пикселей, включая первый и последний"></select>
+
+</div>
+<div id="cupResults"><span id="cupStatus" role="status" title="Порог засветки 50 %. Учитываются полости площадью от 4 пикселей и каналы через уже напечатанные слои."></span><button id="scanCups" title="Проверить связь полостей снаружи через уже напечатанные слои">Проверить присоски</button><button id="cancelCups" hidden>Отмена анализа</button><select id="cupList" hidden aria-label="Присоски: первый замкнутый слой"></select><button id="cupStart" hidden>Первый замкнутый</button><button id="cupVent" hidden>Путь наружу</button><span id="cupDetail" hidden></span></div></div></div>
+<div id="maskArea">
+  <div id="maskViewport" tabindex="0" aria-label="Маска засветки. Колесо меняет масштаб, стрелки сдвигают изображение. Page Up и Page Down листают слои, Home и End выбирают первый и последний слой, пробел включает просмотр.">
+    <img id="layerMask" hidden draggable="false" alt="Маска засветки выбранного слоя">
+    <svg id="islandMarks" hidden aria-hidden="true"></svg>
+    <svg id="maskRuler" aria-hidden="true" hidden><line/><circle r="4"/><circle r="4"/></svg>
+  </div>
+  <div class="layer-notice"><span id="layerMessage" role="status"></span><button id="emptyLayerFile" type="button">Открыть нарезку…</button></div>
+</div>
+<div class="layer-controls">
+  <div class="layer-readouts">
+    <div id="differenceLegend" hidden aria-label="Сравнение масок"><strong id="differenceLayers"></strong><span class="added">Добавилось</span><span class="removed">Исчезло</span><span class="common">Совпадает</span></div>
+    <output id="maskPixelInfo" hidden aria-live="polite"></output>
+    <output id="maskMeasureInfo" hidden aria-live="polite"></output>
+  </div>
+  <div class="layer-bar">
+    <div id="maskTools" hidden role="group" aria-label="Инструменты маски">
+      <div class="mask-actions">
+
+        <button id="pickMaskPixel" aria-label="Пипетка" aria-pressed="false" title="Исходные координаты и яркость пикселя, включая режим сравнения"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 6 4 4M4 20l3-1 10-10-3-3L4 16zm10-14 2-2a2 2 0 0 1 3 3l-2 2"/></svg><span>Пипетка</span></button>
+        <button id="binaryMaskToggle" aria-label="Бинарная маска" aria-pressed="false" title="Бинарный просмотр исходной маски; экспорт не меняется"><svg aria-hidden="true"><use href="#binaryIcon"/></svg><span>Бинарно</span></button>
+        <label id="binaryThresholdLabel" hidden>Порог <input id="binaryThreshold" type="number" min="0" max="255" step="1" value="128" aria-label="Порог бинарного просмотра от 0 до 255"></label>
+        <button id="compareLayers" aria-label="Сравнить с предыдущим слоем" aria-pressed="false" title="Сравнить с предыдущим слоем"><svg aria-hidden="true"><use href="#layersIcon"/></svg><span>Сравнить</span></button>
+        <button id="measureMask" aria-label="Измерить расстояние" aria-pressed="false" title="Измерить расстояние между двумя точками"><svg aria-hidden="true"><use href="#rulerIcon"/></svg><span>Измерить</span></button>
+        <button id="clearMaskMeasure" hidden title="Очистить измерение" aria-label="Очистить измерение">×</button>
+        <button id="stackTools" aria-haspopup="dialog" title="Экспорт диапазона, проекция по Z и тепловая карта">Диапазон…</button>
+        <button id="exportLayer" disabled aria-label="Сохранить исходную маску слоя в PNG" title="Сохранить исходную маску слоя в PNG"><svg aria-hidden="true"><use href="#exportIcon"/></svg>PNG</button>
+        <button id="removeLayerIslands" disabled aria-haspopup="dialog" title="Сохранить новую нарезку без областей, у которых нет опоры по предыдущему слою">Удалить острова во всех слоях…</button>
+        <button id="editCtbParameters" hidden aria-haspopup="dialog">Параметры CTB…</button>
+        <button id="editLayerMask" disabled aria-haspopup="dialog" title="Отредактировать исходные пиксели и сохранить печатаемую копию">Править маску</button>
+      </div>
+      <div class="mask-zoom" role="group" aria-label="Масштаб маски"><button id="fitSection" title="Подогнать вид под ненулевые исходные пиксели">К сечению</button><button id="zoomOut" title="Уменьшить" aria-label="Уменьшить">−</button><button id="zoomFit" title="Показать всю маску" aria-label="Показать всю маску">1×</button><button id="zoomIn" title="Увеличить" aria-label="Увеличить">+</button></div>
+    </div>
+  </div>
+<div class="layer-analytics">
+  <details id="printStats" hidden open>
+    <summary>Статистика печати <span id="statsTotal"></span></summary>
+    <div class="stats-body">
+      <div class="stats-plot">
+        <div class="stats-plot-heading">
+          <select id="statsMetric" aria-label="Показатель графика по слоям"><option value="area">Площадь сечения</option><option id="chartTimeOption" value="time">Время слоя</option><option id="chartResinOption" value="resin">Расход смолы</option></select>
+          <span id="chartReading"></span>
+        </div>
+        <div class="stats-graph">
+          <div class="stats-y" aria-hidden="true"><span id="chartPeak"></span><span>0</span></div>
+          <div>
+            <svg id="areaChart" viewBox="0 0 800 70" preserveAspectRatio="none" tabindex="0" role="slider" aria-label="Площадь сечения. Выбор слоя" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1">
+              <path class="stats-grid" d="M0 2H800 M0 35H800 M0 68H800"/>
+              <path id="chartFill"/><path id="areaPlot"/><circle id="areaJumpMark" r="3" hidden><title>Максимальный прирост площади</title></circle>
+              <line id="chartHover" y1="0" y2="70" hidden/><line id="areaCursor" x1="0" x2="0" y1="0" y2="70"/>
+            </svg>
+            <div class="stats-axis" aria-hidden="true"><span>Слой 1</span><span id="statsLastLayer"></span></div>
+          </div>
+        </div>
+        <div class="stats-links"><button id="maximumAreaLayer" hidden title="Перейти к первому слою с максимальным значением"></button><button id="maximumAreaJumpLayer" hidden title="Перейти к наибольшему положительному приросту площади"></button></div>
+      </div>
+      <div class="stats-current">
+        <div class="stats-layer-heading"><strong id="statsLayer"></strong><span id="statsRemaining"></span></div>
+        <table id="statsValues" aria-label="Показатели выбранного слоя"><thead><tr><th scope="col">Показатель</th><th scope="col">За слой</th><th scope="col">К концу слоя</th></tr></thead>
+          <tbody><tr id="statsTimeRow"><th scope="row">Время</th><td id="statsTime"></td><td id="statsElapsed"></td></tr>
+          <tr id="statsResinRow"><th scope="row">Смола</th><td id="statsVolume"></td><td id="statsUsed"></td></tr>
+          <tr id="statsMaterial"><th scope="row">Материал</th><td id="statsLayerMaterial"></td><td id="statsUsedMaterial"></td></tr></tbody>
+        </table>
+        <div class="stats-geometry"><output id="layerAreaInfo" hidden title="Площадь всех ненулевых пикселей"></output><output id="layerExtentInfo" hidden title="Размеры засвеченной области"></output></div>
+        <small id="statsClockNote"></small>
+      </div>
+    </div>
+  </details>
+  <details id="histogramPanel" hidden><summary>Яркость исходного слоя</summary>
+    <svg id="histogramChart" viewBox="0 0 512 80" preserveAspectRatio="none" role="img" aria-label="Гистограмма количества исходных пикселей, логарифмическая высота"><path fill="currentColor" id="histogramBars"/></svg>
+    <label>Уровень <input id="histogramLevel" type="number" min="0" max="255" value="0" step="1"></label> <output id="histogramValue"></output>
+  </details>
+</div>
+</div></section>
+<footer id="workspaceStatus" hidden><span id="state" role="status" aria-live="polite"></span><span id="dimensions"></span></footer>
+<script id="surface-cavity-source">/* SURFACE_CAVITY_SCRIPT */</script>
+<script>/* DESKTOP_SCRIPT */
+post({cmd:'profiles'});
+refreshModels();
+</script>
+</body></html>

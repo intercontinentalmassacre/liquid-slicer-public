@@ -1,0 +1,188 @@
+[
+  {
+    "name": "ELEGOO Standard Resin 2.0 · Grey",
+    "resinColor": "#acafb3",
+    "layer": 0.05,
+    "normal": 2.5,
+    "bottom": 25.0,
+    "normal_range": [
+      2.5,
+      3.0
+    ],
+    "bottom_range": [
+      25.0,
+      35.0
+    ],
+    "source": "https://drive.google.com/file/d/1_jnyMfNkm4sPJhKyN46ey5CO-ks4MRyR/view",
+    "source_row": 1534,
+    "reference": "Mars 5 Ultra · 0,05 мм · 25–30 °C. Обычные слои 2,5–3 с, нижние 25–35 с. Стартовые значения взяты по нижней границе."
+  },
+  {
+    "name": "ELEGOO ABS-Like Resin 2.0 · Grey",
+    "resinColor": "#acafb3",
+    "layer": 0.05,
+    "normal": 2.5,
+    "bottom": 25.0,
+    "normal_range": [
+      2.5,
+      3.0
+    ],
+    "bottom_range": [
+      25.0,
+      35.0
+    ],
+    "source": "https://drive.google.com/file/d/1_jnyMfNkm4sPJhKyN46ey5CO-ks4MRyR/view",
+    "source_row": 1553,
+    "reference": "Mars 5 Ultra · 0,05 мм · 25–30 °C. Обычные слои 2,5–3 с, нижние 25–35 с. Стартовые значения взяты по нижней границе."
+  },
+  {
+    "name": "ELEGOO ABS-Like Resin 3.0 · Grey",
+    "resinColor": "#acafb3",
+    "layer": 0.05,
+    "normal": 2.8,
+    "bottom": 25.0,
+    "normal_range": [
+      2.8,
+      3.2
+    ],
+    "bottom_range": [
+      25.0,
+      35.0
+    ],
+    "source": "https://drive.google.com/file/d/1_jnyMfNkm4sPJhKyN46ey5CO-ks4MRyR/view",
+    "source_row": 1554,
+    "reference": "Mars 5 Ultra · 0,05 мм · 25–30 °C. Обычные слои 2,8–3,2 с, нижние 25–35 с. Стартовые значения взяты по нижней границе."
+  },
+  {
+    "name": "ELEGOO ABS-Like Resin 3.0 Pro · Grey",
+    "resinColor": "#acafb3",
+    "layer": 0.05,
+    "normal": 2.8,
+    "bottom": 30.0,
+    "normal_range": [
+      2.8,
+      3.2
+    ],
+    "bottom_range": [
+      30.0,
+      35.0
+    ],
+    "source": "https://drive.google.com/file/d/1_jnyMfNkm4sPJhKyN46ey5CO-ks4MRyR/view",
+    "source_row": 1578,
+    "reference": "Mars 5 Ultra · 0,05 мм · 25–30 °C. Обычные слои 2,8–3,2 с, нижние 30–35 с. Стартовые значения взяты по нижней границе."
+  },
+  {
+    "name": "ELEGOO Water Washable Resin · Ceramic Grey",
+    "resinColor": "#bdbbb8",
+    "layer": 0.05,
+    "normal": 2.5,
+    "bottom": 25.0,
+    "normal_range": [
+      2.5,
+      3.0
+    ],
+    "bottom_range": [
+      25.0,
+      35.0
+    ],
+    "source": "https://drive.google.com/file/d/1_jnyMfNkm4sPJhKyN46ey5CO-ks4MRyR/view",
+    "source_row": 1585,
+    "reference": "Mars 5 Ultra · 0,05 мм · 25–30 °C. Обычные слои 2,5–3 с, нижние 25–35 с. Стартовые значения взяты по нижней границе."
+  },
+  {
+    "name": "ELEGOO Water Washable 2.0 Resin · Ceramic Grey",
+    "resinColor": "#bdbbb8",
+    "layer": 0.05,
+    "normal": 2.5,
+    "bottom": 25.0,
+    "normal_range": [
+      2.5,
+      3.0
+    ],
+    "bottom_range": [
+      25.0,
+      35.0
+    ],
+    "source": "https://drive.google.com/file/d/1_jnyMfNkm4sPJhKyN46ey5CO-ks4MRyR/view",
+    "source_row": 1595,
+    "reference": "Mars 5 Ultra · 0,05 мм · 25–30 °C. Обычные слои 2,5–3 с, нижние 25–35 с. Стартовые значения взяты по нижней границе."
+  },
+  {
+    "name": "ELEGOO 8K Standard Photopolymer Resin · Space Grey",
+    "resinColor": "#878c94",
+    "layer": 0.05,
+    "normal": 2.5,
+    "bottom": 25.0,
+    "normal_range": [
+      2.5,
+      3.0
+    ],
+    "bottom_range": [
+      25.0,
+      35.0
+    ],
+    "source": "https://drive.google.com/file/d/1_jnyMfNkm4sPJhKyN46ey5CO-ks4MRyR/view",
+    "source_row": 1629,
+    "reference": "Mars 5 Ultra · 0,05 мм · 25–30 °C. Обычные слои 2,5–3 с, нижние 25–35 с. Стартовые значения взяты по нижней границе."
+  },
+  {
+    "name": "ELEGOO Tough Resin 1.0 · Grey",
+    "resinColor": "#acafb3",
+    "layer": 0.05,
+    "normal": 2.5,
+    "bottom": 35.0,
+    "normal_range": [
+      2.5,
+      3.0
+    ],
+    "bottom_range": [
+      35.0,
+      40.0
+    ],
+    "source": "https://drive.google.com/file/d/1_jnyMfNkm4sPJhKyN46ey5CO-ks4MRyR/view",
+    "source_row": 1657,
+    "reference": "Mars 5 Ultra · 0,05 мм · 25–30 °C. Обычные слои 2,5–3 с, нижние 35–40 с. Стартовые значения взяты по нижней границе."
+  },
+  {
+    "name": "Siraya Tech Easy · Grey",
+    "resinColor": "#acafb3",
+    "layer": 0.05,
+    "normal": 2,
+    "bottom": 20,
+    "bottom_layers": 5,
+    "source": "https://siraya.tech/pages/easy-user-guide",
+    "reference": "Mars 3 · 0,05 мм · выше 20 °C. Обычные слои 2 с, нижние 20 с.",
+    "owFaded": 5
+  },
+  {
+    "name": "Anycubic ABS-Like Resin Pro 2",
+    "layer": 0.05,
+    "normal": 2,
+    "bottom": 40,
+    "bottom_layers": 6,
+    "source": "https://store.anycubic.com/blogs/news/resin-settings-for-anycubic-3d-printers",
+    "reference": "Photon Mono · 0,05 мм. Обычные слои 2 с, нижние 40 с. В таблице производителя цвет не указан."
+  },
+  {
+    "name": "Anycubic Standard Resin V2",
+    "layer": 0.05,
+    "normal": 2,
+    "bottom": 40,
+    "bottom_layers": 6,
+    "source": "https://store.anycubic.com/blogs/news/resin-settings-for-anycubic-3d-printers",
+    "reference": "Photon Mono · 0,05 мм. Обычные слои 2 с, нижние 40 с. В таблице производителя цвет не указан."
+  },
+  {
+    "name": "Conjure Standard 8K",
+    "layer": 0.05,
+    "normal": 2,
+    "bottom": 35,
+    "bottom_layers": 6,
+    "normal_range": [
+      2,
+      2.5
+    ],
+    "source": "https://support.chitusystems.com/en-US/docs/conjure-resin-settings/latest/resin-data",
+    "reference": "Общая таблица Conjure · 0,05 мм · мощность 100 %. Обычные слои 2–2,5 с, нижние 35 с. Для старта выбрано 2 с."
+  }
+]
