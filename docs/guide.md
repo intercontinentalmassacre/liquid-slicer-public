@@ -350,9 +350,11 @@ engine="$HOME/.local/opt/liquid-slicer/liquid-slicer-engine"
 Запускайте тесты из корня проекта. Тест сетевой передачи использует имитатор принтера на петлевом интерфейсе. Для тестов Encrypted CTB v4 достаточно временного случайного ключа.
 
 ```sh
-python3 - <<'PYTEST'
+cargo build --locked
+~/.local/opt/liquid-slicer/host-venv/bin/python - <<'PYTEST'
 import os
 import subprocess
+import sys
 import tempfile
 
 with tempfile.NamedTemporaryFile() as key:
@@ -360,8 +362,9 @@ with tempfile.NamedTemporaryFile() as key:
     key.flush()
     env = dict(os.environ, LIQUID_SLICER_CTB_KEY_FILE=key.name)
     subprocess.run(["cargo", "test", "--locked", "--release"], env=env, check=True)
+    subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"],
+                   env=env, check=True)
 PYTEST
-~/.local/opt/liquid-slicer/host-venv/bin/python -m unittest discover -s tests
 node --test tests/*.cjs
 ```
 
