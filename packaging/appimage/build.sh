@@ -27,7 +27,9 @@ for pkg in python3.14-minimal libpython3.14-stdlib python3-gi python3-cairo gir1
         install -Dm644 "/usr/share/doc/$pkg/copyright" "$root/usr/share/doc/$pkg/copyright"
     fi
 done
-for dir in /usr/lib/x86_64-linux-gnu/girepository-1.0 ${GI_TYPELIB_PATH//:/ }; do
+IFS=: read -ra typelib_dirs <<< "${GI_TYPELIB_PATH:-}"
+for dir in /usr/lib/x86_64-linux-gnu/girepository-1.0 "${typelib_dirs[@]}"; do
+    [[ -d $dir ]] || continue
     cp -L "$dir"/*.typelib "$lib/typelibs/"
 done
 test -f "$lib/typelibs/WebKit-6.0.typelib"
