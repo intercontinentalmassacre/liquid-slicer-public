@@ -24,7 +24,7 @@ const state = {
   edit: (command, data) => calls.push([command, data.field, data.value])
 };
 vm.runInNewContext(fs.readFileSync(require.resolve('../desktop/virtual-plates.js'), 'utf8'), state);
-assert.equal(state.window.isLockedPlateEdit('edit_edge_feature'),true);
+assert.equal(state.window.isLockedPlateEdit('add_primitive'),true);
 
 const exclude = get('partExclude');
 state.window.syncVirtualPlates(false);

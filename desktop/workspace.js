@@ -6,8 +6,7 @@ let externalLayers=false, ownLayerGeometry=null, ownIslandReport=null;
 let compareLayers=false,displayedDifference=false,exportingLayer=false;
 let layerToken=null, layerCount=0, showingLayers=false, desiredLayer=1, waitingLayer=false;
 let workspacePage='prepareTab', sidebarExpanded=true;
-const modelingSceneTools=new Set(['orbit','move','rotate','scale','measure','cut']);
-const workspaceAllowsTool=name=>workspacePage==='prepareTab' || (workspacePage==='modelingTab' && modelingSceneTools.has(name));
+const workspaceAllowsTool=()=>workspacePage==='prepareTab';
 const transformIds=['angleX','angleY','angleZ','scaleX','scaleY','scaleZ','posX','posY'];
 const partSelector=get('part');
 
@@ -219,7 +218,6 @@ function desktopControls(){
   const locked=active||!!transfer||layoutPending||window.batchBusy?.();
   get('settings').disabled=locked;
   const transforming=tableTools.dragging();
-  const modelingLocked=locked||fieldEdits||transforming||!!window.plateLocked||workspacePage!=='modelingTab';
   syncSupportDisplay(locked || fieldEdits || transforming);
   contactEditorControls(window.plateLocked || locked || fieldEdits || transforming);
   supportStemControls(window.plateLocked || locked || fieldEdits || transforming || showingLayers);
@@ -253,13 +251,8 @@ function desktopControls(){
   get('resetPartSettings').disabled=get('partSliceFields').disabled||!(partPatch.size || parts.some(p=>selectedParts.has(p.id)&&partFields.some(f=>p.settings?.[f.dataset.partSetting]!=null)));
   get('addExposureCalibration').disabled=!db||get('addExposureCalibration').dataset.unsupported==='true'||locked||fieldEdits||transforming||showingLayers;
   get('addFitCalibration').disabled=!db||locked||fieldEdits||transforming||showingLayers;
-  for(const id of ['modelingToggle','primitiveKind','primitiveX','primitiveY','primitiveZ','primitiveOperation'])get(id).disabled=modelingLocked;
-  const primitiveAction=get('primitiveOperation').value;
-  const primitiveNeedsSelection=primitiveAction!=='separate';
-  get('addPrimitive').disabled=modelingLocked||(primitiveNeedsSelection&&selectedParts.size!==1);
-  get('primitiveHint').textContent=primitiveNeedsSelection ? (selectedParts.size===1 ?
-    'Фигура расположится по центру габаритов модели. Если её низ окажется ниже стола, фигура поднимется до уровня стола.' : 'Выберите одну модель для этого действия.') :
-    'Фигура будет добавлена на стол.';
+  get('primitiveKind').disabled=get('addPrimitive').disabled=
+    !db || locked || fieldEdits || transforming || !!window.plateLocked || showingLayers;
   get('cancelTransform').textContent=fieldEdits?'Отменить':'Закрыть';
   get('mirrorTools').hidden=empty||!selectedPartId;
   get('applyTransform').disabled=locked||!selectedParts.size||!fieldEdits;
@@ -269,20 +262,20 @@ function desktopControls(){
     get(id).disabled=!selectedPartId||locked||empty||transforming||showingLayers||fieldEdits;
   get('resetScale').disabled=locked||empty||transforming||showingLayers||fieldEdits||!scaledSelection;
   get('refresh').disabled=locked||transforming||showingLayers;
-  for(const id of ['prepareTab','modelingTab','layersTab'])get(id).disabled=locked||transforming||fieldEdits;
+  for(const id of ['prepareTab','layersTab'])get(id).disabled=locked||transforming||fieldEdits;
   get('openLayerPreview').disabled=get('layersTab').disabled;
   if(!ready){modelSliceToken=null;viewer.setSection(null);}
   syncLayerNavigation();
   if(locked||fieldEdits||workspacePage!=='prepareTab'){
     get('slice').disabled=true;get('preview').disabled=true;
   }
-  if(locked||fieldEdits||workspacePage==='modelingTab'||(showingLayers&&externalLayers))get('upload').disabled=true;
+  if(locked||fieldEdits||(showingLayers&&externalLayers))get('upload').disabled=true;
   get('prints').disabled=get('pickPrinter').disabled=!db || locked || transforming;
   const navigation=!locked&&!transforming;
-  const state={format:machines[get('machine').value]?.format || 'ctb',page:workspacePage,
+  const state={format:selectedFormat(),page:workspacePage,
                emptyDesk:!parts.length,about:navigation,preferences:navigation,openLayerFile:navigation&&!fieldEdits,
-               showUpload:ready && workspacePage!=='modelingTab' && !(showingLayers && externalLayers)};
-  for(const id of ['prepareTab','modelingTab','layersTab','slice','upload','refresh'])state[id]=!get(id).disabled;
+               showUpload:ready && !(showingLayers && externalLayers)};
+  for(const id of ['prepareTab','layersTab','slice','upload','refresh'])state[id]=!get(id).disabled;
   state.showCancelBatch=!!window.batchBusy?.();
   state.cancelBatch=state.showCancelBatch&&!get('cancelBatch').disabled;
   state.primary=ready?(state.showUpload && state.upload?'upload':null):(workspacePage==='prepareTab' && state.slice?'slice':null);
@@ -292,7 +285,6 @@ function desktopControls(){
   state.fleetQueue=navigation && !!db;
   state.exportSupports=state.openProject && selectedParts.size===1 && !showingLayers;
   state.importSupports=state.exportSupports && !window.plateLocked;
-  state.saveModelFile=state.openProject && selectedParts.size===1 && !showingLayers && get('modelingCancelFeature').hidden;
   state.saveSelectionProject=state.openProject && selectedParts.size>0 && !showingLayers;
   state.sidebarExpanded=sidebarExpanded;
   state.toggleSidebar=navigation && workspacePage==='prepareTab';
@@ -341,10 +333,6 @@ for(const [id,cmd] of [['openProject','open_project'],['mergeProject','merge_pro
     }catch(error){status(error.message);}
   };
 }
-get('saveModelFile').onclick=()=>{
-  if(selectedParts.size===1 && !fieldEdits && !tableTools.dragging() && get('modelingCancelFeature').hidden)
-    edit('save_model_file',{});
-};
 get('fleetQueue').onclick=()=>post({cmd:'fleet_queue',model:get('machine').value,
   resin:get('activeResinName').textContent,ip:get('ip').value.trim()});
 for(const [id,cmd] of [['exportSupports','export_supports'],['importSupports','import_supports']]){
@@ -379,60 +367,7 @@ function pickPart(id,extend){
 partSelector.onclick=e=>{
   if(e.target.matches('input'))pickPart(e.target.value,e.ctrlKey||e.metaKey||e.shiftKey);
 };
-function modelingShortcut(e){
-  if(workspacePage!=='modelingTab' || showingLayers || e.defaultPrevented || e.isComposing || e.repeat ||
-     e.altKey || e.ctrlKey || e.metaKey || active || transfer || layoutPending || fieldEdits ||
-     tableTools.dragging() || viewer.gestureActive?.() || window.sketchProfileGestureActive?.() ||
-     get('modelingToggle').disabled || window.modelingEdge?.picking || window.holeEdgePicker?.picking)return false;
-  const target=e.target ?? (e.native ? null : document.activeElement);
-  if(target?.isContentEditable || target?.closest?.(
-    'textarea,select,input:not([type=checkbox]):not([type=radio]):not([type=button]),[role=menu],[role=dialog],dialog,[popover]'
-  ))return false;
-  if(document.querySelector('dialog[open]') ||
-     (window.CSS?.supports?.('selector(:popover-open)') && document.querySelector(':popover-open')))return false;
-
-  const sketch=!get('modelingSketchFields').hidden;
-  function click(id){
-    const button=get(id);
-    if(!button || button.hidden || button.disabled)return false;
-    button.click();
-    return true;
-  }
-  if(e.key==='Escape'){
-    if(window.sketchFacePick?.cancel())return true;
-    if(sketch && window.sketchDistancePick?.open)return window.sketchDistancePick.cancel();
-    if(sketch && window.sketchAnglePick?.open)return window.sketchAnglePick.cancel();
-    if(sketch)return !!window.stopSketchDrawing?.();
-    if(!get('modelingPatternFields').hidden)return click('sketchToolCancel');
-    return false;
-  }
-  if(e.key==='Enter'){
-    if(e.shiftKey || target?.closest?.('button,[role=button],a[href]'))return false;
-    if(sketch){
-      if(window.sketchDistancePick?.open){click('modelingDistanceApply');return true;}
-      if(window.sketchAnglePick?.open){click('modelingAngleApply');return true;}
-      const profile=window.sketchProfileState?.();
-      if(profile?.drawingCurve==='circle')return click('modelingCircleApply');
-      if(profile?.drawingCurve==='arc')return click('modelingPolygonAdd');
-      if(profile?.drawingCurve==='rectangle' || profile?.drawingCurve==='slot')return true;
-      if(profile?.shape==='polygon' && !profile.closed)return click('modelingPolygonClose');
-      return click('sketchToolAdvance');
-    }
-    if(!get('modelingPatternFields').hidden)return click('modelingApplyPattern');
-    if(!get('modelingExtrudeFields').hidden)return click('modelingApplyExtrusion');
-    if(!get('modelingEdgeFeatureFields').hidden)return click('modelingApplyEdgeFeature');
-    return false;
-  }
-  if(!sketch)return false;
-  const key=(e.key ?? '').toLowerCase();
-  if(e.code==='KeyL' || key==='l' || key==='д')return click('sketchToolLine');
-  if(e.code==='KeyC' || key==='c' || key==='с')return click('sketchToolCircle');
-  return false;
-}
-window.modelingShortcut=modelingShortcut;
-
 function plateShortcut(e){
-  if(window.modelingShortcut?.(e)){e.preventDefault();return;}
   if(e.defaultPrevented || e.isComposing || e.altKey || e.target.isContentEditable ||
      e.target.closest?.('textarea,select,input:not([type=checkbox]):not([type=radio]):not([type=button])'))return;
   const modifier=e.ctrlKey||e.metaKey;
@@ -448,16 +383,6 @@ function plateShortcut(e){
   e.preventDefault();
   if(e.repeat || active || transfer || layoutPending || tableTools.dragging() || fieldEdits ||
      (parts.length && !viewer.token))return;
-  if(cmd==='remove' && workspacePage==='modelingTab' && !get('modelingCancelFeature').hidden){
-    if(!get('modelingSketchFields').hidden && get('modelingSketchShape').value==='polygon'){
-      const removeVertex=get('modelingPolygonRemove');
-      if(!removeVertex.disabled)removeVertex.click();
-      return;
-    }
-    const remove=get('modelingRemoveFeature');
-    if(!remove.hidden && !remove.disabled)remove.click();
-    return;
-  }
   if(cmd==='remove' && window.geometryDiagnostics?.browsingShells){get('removeShell').click();return;}
   if(cmd==='remove' && window.geometryDiagnostics?.picking){get('removeFaces').click();return;}
   if(viewer.editingContacts){
@@ -570,17 +495,9 @@ partSelector.ondblclick=e=>{
   get('partName').closest('details').open=true;
   focusPrepareField(get('partName'));
 };
-function primitiveSpec(){
-  return {kind:get('primitiveKind').value,dimensions:['primitiveX','primitiveY','primitiveZ'].map(id=>get(id).valueAsNumber),
-    operation:get('primitiveOperation').value};
-}
-get('primitiveOperation').oninput=()=>desktopControls();
 get('addPrimitive').onclick=()=>{
-  const inputs=['primitiveX','primitiveY','primitiveZ'].map(get);
-  if(inputs.some(input=>!input.reportValidity()||!input.value))return;
-  get('modelingPrimitive').open=false;
-  globalThis.window?.cadPreview?.clear('modelingPrimitive');
-  edit('add_primitive',primitiveSpec());
+  if(get('addPrimitive').disabled)return;
+  edit('add_primitive',{kind:get('primitiveKind').value,dimensions:[20,20,20],operation:'separate'});
 };
 get('addExposureCalibration').onclick=()=>{
   const field=get('calibrationDose');
@@ -716,26 +633,19 @@ function setWorkspacePage(page,{showSection=false}={}){
   if(!show)stopLayerPlayback();
   if(page==='prepareTab' && showingLayers && ready && !externalLayers && layerCount){
     showModelLayer(desiredLayer,!showSection && modelSectionZ===null);
-  }else if(page==='prepareTab' && previous==='modelingTab' && ready){
-    showModelLayer(modelLayer,modelSectionZ===null);
-  }else if(page==='modelingTab' && previous!==page && modelSectionZ!==null){
-    viewer.setSection(null);
   }
   workspacePage=page;
   showingLayers=show;
   if(page!==previous){
-    window.modelingEdge?.cancel?.();
-    window.holeEdgePicker?.cancel();
     window.solidTools?.cancelPick();
     window.supportRegionTools?.reset();
     window.supportConnectionTools?.close();
     window.geometryDiagnostics?.clearFaces();
     if(previous==='prepareTab')viewer.mode('none');
-    if(page==='modelingTab' && !workspaceAllowsTool(tableTools.name))tableTools.orbit();
     if(page==='prepareTab')viewer.mode(get('mode').value);
   }
   document.body.dataset.workspacePage=page;
-  for(const id of ['prepareTab','modelingTab','layersTab'])get(id).setAttribute('aria-pressed',String(id===page));
+  for(const id of ['prepareTab','layersTab'])get(id).setAttribute('aria-pressed',String(id===page));
   get('settingsSidebar').hidden=page!=='prepareTab' || !sidebarExpanded;
   syncLayerNavigation();
   post({cmd:'preview_source',external:show&&externalLayers});
@@ -813,13 +723,8 @@ document.querySelector('aside').addEventListener('keydown',e=>{
   }
 });
 get('prepareTab').onclick=()=>setWorkspacePage('prepareTab');
-get('modelingTab').onclick=()=>setWorkspacePage('modelingTab');
-window.setModelingOpen=open=>{
-  if(open)get('modelingTab').click();
-  else if(workspacePage==='modelingTab')get('prepareTab').click();
-};
 get('pickPrinter').onclick=()=>post({cmd:'pick_printer',current:get('printers').value});
-get('openLayerFile').onclick=()=>post({cmd:'open_layer_file',layerToken:'external-'+String(++layerSequence)});
+get('openLayerFile').onclick=()=>post({cmd:'open_layer_file',machine:get('machine').value,layerToken:'external-'+String(++layerSequence)});
 get('ownLayers').onclick=()=>{
   forgetLayers();layerGeometry=ownLayerGeometry;setIslandReport(ownIslandReport);
   get('layersTab').click();

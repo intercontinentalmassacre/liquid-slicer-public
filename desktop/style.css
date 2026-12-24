@@ -146,16 +146,6 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   #viewCube { top: 52px; width: 74px; height: 74px; }
   #sceneScale { top: 128px; }
 }
-#view.editing-sketch.over-dimension { cursor: text; }
-#sketchDimensionField {
-  position: absolute; z-index: 20; max-width: min(230px, calc(100% - 10px)); padding: 5px 8px;
-  color: var(--text); background: var(--surface); border: 1px solid var(--border);
-  border-radius: 8px; box-shadow: var(--shadow);
-}
-#sketchDimensionField label { display: flex; align-items: center; gap: 6px; }
-#sketchDimensionValue { width: 10ch; font-variant-numeric: tabular-nums; }
-#sketchDimensionField span { color: var(--muted); }
-#sketchDimensionError { margin: 4px 0 0; color: var(--warning); }
 #view { touch-action: none; cursor: grab; }
 #view:active { cursor: grabbing; }
 .view-tools {
@@ -193,8 +183,8 @@ footer { min-height: 29px; max-height: 84px; overflow: auto; padding: 4px 14px; 
 .part-row strong, .part-row small { display: block; }
 .part-row strong { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .part-row small { color: var(--muted); font-size: .83rem; font-variant-numeric: tabular-nums; }
-.empty:not(.multiple-plates):not([data-workspace-page="modelingTab"]) .camera-tools { display: none; }
-#view.editing-sketch, #view.picking-repair-triangle { cursor: crosshair; }
+.empty:not(.multiple-plates) .camera-tools { display: none; }
+#view.picking-repair-triangle { cursor: crosshair; }
 .empty:not(.multiple-plates) #view:not(.feature-preview-active) { pointer-events: none; }
 #emptyLayerFile, #applyPartSettings:enabled, .preset-actions button:last-child:enabled,
 #applyTransform:enabled, #applyCut:enabled {
@@ -283,19 +273,16 @@ footer { min-height: 29px; max-height: 84px; overflow: auto; padding: 4px 14px; 
   aside { grid-row: 2; border-right: 0; border-top: 1px solid var(--divider); }
 }
 
-.scene-tool-rail, .sketch-tool-rail, #transformValue, #faceHint {
+.scene-tool-rail, #transformValue, #faceHint {
   position: absolute; left: 50%; transform: translateX(-50%); background: var(--surface);
   border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow);
 }
-.scene-tool-rail, .sketch-tool-rail { bottom: 14px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; padding: 3px; width: max-content; max-width: 98%; }
+.scene-tool-rail { bottom: 14px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; padding: 3px; width: max-content; max-width: 98%; }
 .scene-tool-rail:has(> .model-tools[hidden]) { display: none; }
-:root:not(.native-scene-tools) .sketch-tool-rail:not(:has(> button:not([hidden], .in-modeling-header))),
-:root:not(.native-scene-tools) .sketch-tool-rail > .in-modeling-header { display: none; }
 .model-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
-.scene-tool-rail button, .sketch-tool-rail button { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; font-size: .85rem; }
-.scene-tool-rail button:hover:enabled, .sketch-tool-rail button:hover:enabled { background: var(--hover); }
-.scene-tool-rail button[aria-pressed="true"], .sketch-tool-rail button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--accent); background: color-mix(in srgb,var(--accent) 13%,var(--surface)); }
-[data-workspace-page="modelingTab"] .model-tools [data-tool]:not([data-tool="orbit"],[data-tool="move"],[data-tool="rotate"],[data-tool="scale"],[data-tool="measure"],[data-tool="cut"]) { display: none; }
+.scene-tool-rail button { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; font-size: .85rem; }
+.scene-tool-rail button:hover:enabled { background: var(--hover); }
+.scene-tool-rail button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--accent); background: color-mix(in srgb,var(--accent) 13%,var(--surface)); }
 .model-tools button[data-tool="orbit"], .model-tools button[data-tool="scale"] { margin-inline-end: 5px; position: relative; }
 .model-tools button[data-tool="orbit"]::after, .model-tools button[data-tool="scale"]::after {
   content: ""; position: absolute; inset-inline-end: -4px; top: 7px; bottom: 7px; width: 1px; background: var(--divider);
@@ -549,10 +536,6 @@ details.parameter-group label { margin-top: 0; }
 .apply-field { display: grid; place-items: center; min-width: 32px; padding: 4px; }
 .shape-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; }
 .shape-field select { width: 60%; margin: 0; }
-.primitive-size { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; min-width: 0; margin: 8px 0; padding: 0; border: 0; }
-.primitive-size legend { font-size: .86rem; color: var(--muted); padding: 0; }
-.primitive-size label { margin: 0; }
-.primitive-size input { display: block; }
 #addPrimitive { width: 100%; }
 
 /* Layer distance ruler uses viewport coordinates; it never intercepts navigation. */
@@ -674,100 +657,12 @@ details.parameter-group label { margin-top: 0; }
 }
 
 .scene-column { min-width: 0; min-height: 0; position: relative; display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); container-type: inline-size; }
-.scene-column:has(> #modelingEditor:not([hidden])) > main { margin-inline-end: 272px; }
-#modelingEditor {
-  position: absolute; z-index: 3; inset-block: 0; inset-inline-end: 0; width: 272px;
-  min-width: 0; display: flex; flex-direction: column; background: var(--surface);
-  border-inline-start: 1px solid var(--border);
-}
-.modeling-heading {
-  display: grid; align-items: center; grid-template-columns: minmax(0,1fr) auto; gap: 6px 8px;
-  flex: none;
-  padding: 8px 12px; border-bottom: 1px solid var(--divider);
-}
-.modeling-heading h2 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
-#modelingContext { margin: 2px 0 0; color: var(--muted); font-size: .82rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#modelingHeaderActions { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; }
-#modelingHeaderActions button { display: inline-flex; align-items: center; gap: 6px; min-width: 32px; justify-content: center; padding-inline: 7px; }
-#modelingHeaderActions button svg { flex: none; }
-#modelingHeaderActions .modeling-primary-action { color: var(--action-fg); background: var(--action-bg); border-color: transparent; }
-#modelingHeaderActions .modeling-primary-action:hover:enabled { background: color-mix(in srgb,var(--action-bg),var(--text) 12%); }
-#modelingHeaderActions .modeling-primary-action:active:enabled { background: color-mix(in srgb,var(--action-bg),var(--text) 22%); }
-#closeModeling { grid-column: -2; grid-row: 1; display: none; place-items: center; padding: 4px; background: transparent; border: 0; }
-#closeModeling:hover:enabled { background: var(--hover); }
-#modelingFields { padding: 4px 12px 12px; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
-#modelingFields > .sidebar-section:first-child { border-top: 0; }
-#modelingFeatures[open] > summary { display: none; }
-#modelingRemoveFeature {
-  width: auto; margin-block-start: 6px; background: transparent; border-color: transparent;
-}
-#modelingRemoveFeature:hover:enabled { background: var(--hover); }
-#modelingFields select { min-width: 0; width: 100%; }
-#sketchProfile { position: static; height: auto; aspect-ratio: 4 / 3; }
-#modelingFields .shape-field select { width: 60%; }
-#modelingObjectList label { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: 2px 6px; overflow-wrap: anywhere; }
-#modelingObjectList small { grid-column: 2; color: var(--muted); }
-#modelingObjectPages { align-items: center; justify-content: space-between; }
-#modelingObjectPage { margin: 0; }
-#modelingHistorySearch {
-  display: block; box-sizing: border-box; width: 100%; min-width: 0;
-  margin-block: 4px 8px; padding: 5px 8px; min-height: 32px;
-}
-#modelingFeatureHistory { display: grid; min-width: 0; gap: 1px; }
-.modeling-feature-node, .modeling-feature-operation { min-width: 0; }
-#modelingFeatureHistory .modeling-feature-operation { display: flex; align-items: center; gap: 0; margin: 0; }
-#modelingFeatureHistory button, .modeling-feature-mesh {
-  display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px;
-  padding: 3px 5px; background: transparent; border: 0; border-radius: 5px;
-  text-align: start; font-size: .89rem; line-height: 1.25;
-}
-#modelingFeatureHistory button:hover:enabled { background: var(--hover); }
-#modelingFeatureHistory button[aria-pressed="true"] { background: color-mix(in srgb,var(--accent) 18%,var(--surface)); }
-#modelingFeatureHistory button:focus-visible { outline-offset: -2px; }
-#modelingFeatureHistory button[aria-expanded] { flex: 0 0 24px; justify-content: center; }
-.modeling-feature-operation button:last-child { flex: 1; }
-.modeling-feature-icon { flex: none; width: 16px; height: 16px; }
-.modeling-feature-label { overflow-wrap: anywhere; white-space: pre-line; min-width: 0; }
-.modeling-feature-node > :is(button,p) { box-sizing: border-box; margin: 0 0 0 24px; width: calc(100% - 24px); }
-.modeling-feature-node > button.modeling-feature-sketch { margin-inline-start: 40px; width: calc(100% - 40px); color: var(--muted); font-weight: normal; }
-#modelingFeatureHistory [hidden] { display: none; }
-.modeling-feature-node.after-tip :is(button,p) { color: var(--muted); }
-#modelingTipControls { border-block-start: 1px solid var(--divider); padding-block-start: 6px; margin-block-start: 6px; }
-#modelingTipControls select { max-width: 100%; min-width: 0; }
-#modelingEdgeFeatureTitle { margin-block: 4px; }
-#modelingHole .primitive-size { grid-template-columns: repeat(2,minmax(0,1fr)); }
-#applyBoolean, #applyModelingSize { width: 100%; }
-.modeling-proportions { display: flex; align-items: center; gap: 8px; }
-.modeling-proportions input { width: auto; min-height: 0; margin: 0; }
-@container (max-width: 44em) {
-  :root:not(.native-scene-tools) .scene-column:has(> #modelingEditor:not([hidden])) > main {
-    margin-inline-end: 0; margin-block-end: 44px;
-  }
-  :root:not(.native-scene-tools) .scene-column:has(> #modelingEditor:not([hidden],.collapsed)) > main {
-    margin-block-end: min(248px, 38vh);
-  }
-  #modelingEditor {
-    inset-block: auto 0; inset-inline: 0; width: 100%; height: min(248px, 38vh);
-    border: 0; border-top: 1px solid var(--border);
-  }
-  #closeModeling { display: grid; }
-  #closeModeling svg { transform: rotate(90deg); }
-  #closeModeling[aria-expanded="false"] svg { transform: rotate(-90deg); }
-  #modelingEditor.collapsed { height: 44px; }
-  #modelingEditor.collapsed .modeling-heading { border-bottom: 0; }
-  #modelingEditor.collapsed :is(#modelingOutline, #modelingFields, #modelingContext, #modelingHeaderActions) { display: none; }
-}
-@container (32em <= width <= 44em) {
-  .modeling-heading { grid-template-columns: minmax(0,1fr) auto auto; }
-  #modelingHeaderActions { grid-column: 2; grid-row: 1; }
-}
 /* The GTK sidebar shares the window with the scene. */
 .native-sidebar #settingsSidebar { display: none; }
 .native-sidebar .workspace { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 
 .native-sidebar #orientation, .native-sidebar .camera-tools { display: none; }
-.native-scene-tools :is(.workspace-modes, .scene-tool-rail, #modelingEditor) { display: none; }
-.native-scene-tools .scene-column:has(> #modelingEditor:not([hidden])) > main { margin-inline-end: 0; }
+.native-scene-tools :is(.workspace-modes, .scene-tool-rail) { display: none; }
 
 .native-layer-controls #layersPage:not(.without-job) { grid-template-rows: minmax(0,1fr) auto; }
 .native-layer-controls #layersPage:not(.without-job) .layer-header,
@@ -799,39 +694,3 @@ details.parameter-group label { margin-top: 0; }
 /* GTK owns the input surface and paints these controls in preparation coordinates. */
 .native-scene-input :is(#viewCube, #gizmo) { visibility: hidden; pointer-events: none; }
 .native-scene-input :is(#selectionBox, #sceneScale) { display: none; }
-
-#modelingOutline { padding: 6px 12px; overflow-y: auto; min-height: 0; }
-#modelingPaneSwitch { display: none; }
-@container (max-width: 1099px) {
-  #modelingPaneSwitch { display: flex; padding: 3px; margin: 4px 12px; gap: 2px; border-radius: 8px; background: var(--control); }
-  #modelingPaneSwitch button { flex: 1; background: transparent; border-color: transparent; }
-  #modelingPaneSwitch button[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow); }
-  #modelingEditor.collapsed #modelingPaneSwitch,
-  #modelingEditor[data-pane="tree"] #modelingFields,
-  #modelingEditor[data-pane="fields"] #modelingOutline { display: none; }
-  #modelingEditor { overflow-y: auto; scrollbar-width: thin; }
-  .modeling-heading { position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface); }
-  #modelingEditor :is(#modelingOutline,#modelingFields) { flex: none; overflow: visible; }
-}
-@container (min-width: 1100px) {
-  :root:not(.native-scene-tools) .scene-column:has(> #modelingEditor:not([hidden])) > main { margin-inline-start: 216px; }
-  #modelingOutline {
-    position: absolute; inset-block: 0; inset-inline-start: calc(100% - 100cqw);
-    width: 216px; box-sizing: border-box; background: var(--surface);
-    border-inline-end: 1px solid var(--divider);
-  }
-}
-
-@container (max-width: 39em) {
-  .sketch-tool-rail button { width: 36px; padding-inline: 0; justify-content: center; }
-  .sketch-tool-rail button span { display: none; }
-  .sketch-tool-rail button[aria-pressed="true"]:not(#sketchToolGrid) { width: auto; padding-inline: 8px; }
-  .sketch-tool-rail button[aria-pressed="true"]:not(#sketchToolGrid) span { display: inline; }
-}
-@container (min-width: 30em) and (max-width: 39em) {
-  #sketchToolAdvance { width: auto; padding-inline: 8px; }
-  #sketchToolAdvance span { display: inline; }
-}
-.native-scene-tools .sketch-tool-rail { display: none; }
-
-#modelingFields [data-rail-target] { display: none; }

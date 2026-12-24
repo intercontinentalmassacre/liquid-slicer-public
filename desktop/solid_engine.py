@@ -1,7 +1,5 @@
-"""Binary mesh exchange with the native solid modelling commands."""
+"""Load primitive meshes from the native slicer engine."""
 from concurrent.futures import CancelledError
-from functools import lru_cache
-import json
 from pathlib import Path
 import struct
 import subprocess
@@ -33,12 +31,6 @@ def check_cancelled(cancel):
         raise CancelledError("Операция с моделью отменена.")
 
 
-def write_mesh(stream, vertices, faces):
-    stream.write(HEADER.pack(len(vertices), len(faces)))
-    np.asarray(vertices, dtype="<f8").tofile(stream)
-    np.asarray(faces, dtype="<u4").tofile(stream)
-
-
 def read_mesh(stream):
     byte_count = stream.seek(0, 2)
     stream.seek(0)
@@ -58,20 +50,12 @@ def read_mesh(stream):
     return vertices, faces
 
 
-def run_mesh(command, meshes=(), *, cancel=None, input_data=None):
+def run_mesh(command, *, cancel=None):
     check_cancelled(cancel)
     # File-backed streams keep large mesh buffers out of subprocess.communicate.
-    with (TemporaryFile(buffering=0) as source, TemporaryFile(buffering=0) as result,
-          TemporaryFile(buffering=0) as errors):
-        if input_data is not None:
-            source.write(input_data)
-        for vertices, faces in meshes:
-            check_cancelled(cancel)
-            write_mesh(source, vertices, faces)
-        source.seek(0)
-        check_cancelled(cancel)
+    with TemporaryFile(buffering=0) as result, TemporaryFile(buffering=0) as errors:
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        with subprocess.Popen([engine_path(), *command], stdin=source, stdout=result, stderr=errors,
+        with subprocess.Popen([engine_path(), *command], stdin=subprocess.DEVNULL, stdout=result, stderr=errors,
                               creationflags=creationflags) as child:
             while True:
                 try:
@@ -94,22 +78,3 @@ def primitive_mesh(kind, dimensions, *, cancel=None):
     if not len(vertices):
         raise ValueError("Движок вернул пустой примитив.")
     return vertices, faces
-
-
-def polygon_mesh(offset, depth, profile, *, cancel=None):
-    encoded = json.dumps(profile, separators=(",", ":"), allow_nan=False).encode("ascii")
-    return run_mesh(["solid-polygon", str(offset), str(depth)], cancel=cancel, input_data=encoded)
-
-
-@lru_cache(maxsize=128)
-def _validate_curved_profile(encoded):
-    run_mesh(["solid-polygon", "--validate", "0", "1"], input_data=encoded)
-
-
-def validate_curved_profile(curves):
-    encoded = json.dumps({"curves": curves}, separators=(",", ":"), allow_nan=False).encode("ascii")
-    _validate_curved_profile(encoded)
-
-
-def boolean_mesh(operation, meshes, *, cancel=None):
-    return run_mesh(["solid-boolean", operation], meshes, cancel=cancel)

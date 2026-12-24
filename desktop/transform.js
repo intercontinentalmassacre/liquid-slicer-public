@@ -67,8 +67,6 @@ function createTableTools(scene){
   }
 
   function choose(name){
-    window.modelingEdge?.cancel?.();
-    window.holeEdgePicker?.cancel();
     window.supportRegionTools?.reset();
     window.supportConnectionTools?.close();
     window.solidTools?.cancelPick();
@@ -241,7 +239,7 @@ function createTableTools(scene){
   function start(e){
     if(e.target!==canvas && !overlay.contains(e.target))return;
     if(e.target===canvas)canvas.focus({preventScroll:true});
-    if(window.sketchFacePick?.active || viewer.draining || window.supportRegionTools?.selecting || window.solidTools?.picking || gesture || e.button!==0 || !e.isPrimary || ['points','measure','texture'].includes(tool) ||
+    if(viewer.draining || window.supportRegionTools?.selecting || window.solidTools?.picking || gesture || e.button!==0 || !e.isPrimary || ['points','measure','texture'].includes(tool) ||
        active || transfer || layoutPending || fieldEdits || !viewer.token || showingLayers)return;
     const modified=e.ctrlKey||e.metaKey||e.shiftKey;
     const at=mouse(e);

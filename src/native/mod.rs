@@ -20,7 +20,19 @@ use std::path::Path;
 use tempfile::NamedTempFile;
 
 pub fn verify_print(path: &Path, printer: Printer) -> Result<()> {
-    match printer.0.format {
+    verify_format(path, printer, output_format(path, printer))
+}
+
+fn output_format(path: &Path, printer: Printer) -> Format {
+    if printer.0.dual_format && path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("ctb")) {
+        Format::Ctb
+    } else {
+        printer.0.format
+    }
+}
+
+fn verify_format(path: &Path, printer: Printer, format: Format) -> Result<()> {
+    match format {
         Format::Ctb | Format::GkTwo => ctb::Reader::open(path)?.verify(printer),
         Format::Fdg => fdg::Reader::open(path)?.verify(printer),
         Format::Goo => goo::Reader::open(path)?.verify(printer),
@@ -136,6 +148,7 @@ pub fn process(
     cavity_mesh: Option<&Path>,
     drain_preview: Option<&Path>,
 ) -> Result<()> {
+    let format = output_format(output, printer);
     let preview_supports = preview.then(|| output.join("supports.stl"));
     let support_view = r.support_view_report.as_deref();
     if let Some(path) = support_view {
@@ -241,7 +254,7 @@ pub fn process(
     }
     for dose in settings.iter().filter_map(|s| s.dose.as_ref()) {
         ensure!(
-            matches!(printer.0.format, Format::Ctb | Format::GkTwo)
+            matches!(format, Format::Ctb | Format::GkTwo)
                 && !dose.name.trim().is_empty()
                 && dose.name.chars().count() <= 80
                 && dose.name.chars().all(|c| !c.is_control())
@@ -546,19 +559,19 @@ pub fn process(
         r.layer_rules
             .as_ref()
             .is_none_or(layer_rules::Rules::is_empty)
-            || matches!(printer.0.format, Format::Ctb | Format::GkTwo),
+            || matches!(format, Format::Ctb | Format::GkTwo),
         "Диапазоны экспозиции и паузы доступны для CTB"
     );
     crate::motion::validate_adaptive(r, printer)?;
     let extension = output.extension().unwrap_or_default();
     ensure!(
-        match printer.0.format {
+        match format {
             Format::GkTwo => extension.eq_ignore_ascii_case("ctb") && gktwo,
             Format::Ctb => extension.eq_ignore_ascii_case("ctb") && !gktwo,
             format => extension.eq_ignore_ascii_case(format.extension()),
         },
         "Для этого принтера нужен файл .{}",
-        printer.0.format.extension()
+        format.extension()
     );
     let scale = 1. / (1. - r.shrinkage / 100.);
     let height = height * scale;
@@ -640,14 +653,14 @@ pub fn process(
         .unwrap_or(Path::new("."));
     let mut temp = NamedTempFile::new_in(parent)?;
     println!("Нарезка для {machine}…");
-    let count = match printer.0.format {
+    let count = match format {
         Format::Ctb | Format::GkTwo => {
             ctb::write(temp.as_file_mut(), printer, r, &mut slicer, floor, height)?
         }
         Format::Fdg => fdg::write(temp.as_file_mut(), printer, r, &mut slicer, floor, height)?,
         Format::Goo => goo::write(temp.as_file_mut(), printer, r, &mut slicer, floor, height)?,
     };
-    verify_print(temp.path(), printer)?;
+    verify_format(temp.path(), printer, format)?;
     ensure!(
         slicer.has_exposure,
         "Нарезка не содержит засвеченных пикселей"

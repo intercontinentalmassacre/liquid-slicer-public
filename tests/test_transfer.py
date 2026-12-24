@@ -87,6 +87,13 @@ class Transfer(unittest.TestCase):
             blocks.clear()
             self.assertNotEqual(run("Saturn 4 Ultra").returncode, 0)
             self.assertFalse(blocks)
+            reject_offset = None
+            path = temp / "cube.goo"
+            subprocess.run([binary, "slice", model, path], check=True, capture_output=True)
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(b"".join(b[6] for b in blocks), path.read_bytes())
+            self.assertTrue(all(b[5] == path.name for b in blocks))
 
 
 if __name__ == "__main__":

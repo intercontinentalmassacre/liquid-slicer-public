@@ -17,9 +17,6 @@ class PreferenceTests(unittest.TestCase):
             app_dialogs.save_preferences({"grid": False})
             prefs = app_dialogs.read_preferences()
             self.assertEqual(prefs, {**app_dialogs.DEFAULTS, "theme": "dark", "step_detail": "fine", "grid": False})
-            app_dialogs.save_preferences({"sketchGridEnabled": True, "sketchGridSize": 0.5})
-            self.assertEqual(app_dialogs.read_preferences()["sketchGridSize"], 0.5)
-            self.assertTrue(app_dialogs.read_preferences()["sketchGridEnabled"])
             self.assertEqual(parse_import_arguments(["a.step"], prefs["step_detail"]).step_detail, "fine")
             self.assertEqual(parse_import_arguments(["--step-detail=draft", "a.step"], prefs["step_detail"]).step_detail, "draft")
 
@@ -27,7 +24,7 @@ class PreferenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(app_dialogs.resin, "STATE", Path(tmp)):
             path = Path(tmp) / "preferences.json"
             self.assertEqual(app_dialogs.read_preferences(), app_dialogs.DEFAULTS)
-            path.write_text(json.dumps({"theme": [], "step_detail": "invalid", "ruler": "false", "grid": False, "sketchGridEnabled": "true", "sketchGridSize": 3.0}))
+            path.write_text(json.dumps({"theme": [], "step_detail": "invalid", "ruler": "false", "grid": False}))
             self.assertEqual(app_dialogs.read_preferences(), {**app_dialogs.DEFAULTS, "grid": False})
             path.write_text("{")
             self.assertEqual(app_dialogs.read_preferences(), app_dialogs.DEFAULTS)

@@ -14,7 +14,6 @@ mod motion;
 mod printers;
 mod solid_boolean;
 mod solid_primitive;
-mod solid_wrap;
 use printers::Printer;
 
 #[derive(Parser)]
@@ -91,18 +90,6 @@ enum Action {
         #[arg(allow_negative_numbers = true)]
         z: f64,
     },
-    /// Extrude one polygon or several contours to a closed mesh using JSON from stdin or an argument.
-    SolidPolygon {
-        #[arg(long)]
-        validate: bool,
-        #[arg(allow_negative_numbers = true)]
-        offset: f64,
-        #[arg(allow_negative_numbers = true)]
-        depth: f64,
-        points: Option<String>,
-    },
-    /// Map an extruded profile onto the facets of a cylindrical surface.
-    SolidWrap,
     FdgInfo {
         file: PathBuf,
     },
@@ -581,13 +568,6 @@ fn main() -> Result<()> {
             solid_boolean::run(operation, io::stdin().lock(), io::stdout().lock())
         }
         Action::SolidPrimitive { kind, x, y, z } => solid_primitive::run(&kind, [x, y, z]),
-        Action::SolidWrap => solid_wrap::run(),
-        Action::SolidPolygon {
-            offset,
-            depth,
-            points,
-            validate,
-        } => solid_primitive::run_polygon(offset, depth, points.as_deref(), validate),
         Action::PlaceFaces => native::place_faces::run(io::stdin().lock(), io::stdout().lock()),
         Action::FdgInfo { file } => {
             println!(

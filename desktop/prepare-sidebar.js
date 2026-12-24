@@ -23,24 +23,7 @@ function nativeForm() {
   }
   function rows(parent) {
     return Array.from(parent.children).flatMap(node => {
-      if (node.hidden || node.matches('template,svg,summary,th,thead,.inspector-heading,#cancelBatch,#virtualPlates,[data-rail-target]')) return [];
-      if (node.matches('.modeling-feature-node')) {
-        const operation=node.querySelector('[id^="modelingEditFeature-"]');
-        const toggle=node.querySelector('[id^="modelingToggleSketch-"]');
-        const sketch=node.querySelector('[id^="modelingEditSketch-"]');
-        if (!operation) return rows(node);
-        const button=(el, role) => control(el,'tree-button', {
-          id:el.tagName==='BUTTON' ? el.id : el.id+'-static',
-          role, active:el.getAttribute('aria-pressed')==='true',
-          expanded:el.getAttribute('aria-expanded')==='true',
-          icon:el.dataset.featureIcon || '', muted:node.classList.contains('after-tip'),
-          static:el.tagName !== 'BUTTON'});
-        return [{id:key(node),type:'feature-node',children:[
-          {id:key(node)+'-line',type:'feature-line',children:[
-            ...(toggle ? [button(toggle,'disclosure')] : []), button(operation,'operation')]},
-          ...(sketch && !sketch.hidden ? [button(sketch,'sketch')] : [])]}];
-      }
-      if (node.id === 'modelingFeatures' && node.open) return rows(node);
+      if (node.hidden || node.matches('template,svg,summary,th,thead,.inspector-heading,#cancelBatch,#virtualPlates')) return [];
       if (node.matches('details')) {
         return [control(node, 'section', {label: node.querySelector('summary').textContent,
           active:node.open, children:node.open ? rows(node) : []})];
@@ -69,11 +52,10 @@ function nativeForm() {
           options: Array.from(node.options, opt => [opt.value, opt.text])})];
       }
       if (node.matches('textarea')) return [control(node,'multiline',{value:node.value})];
-      if (node.id==='sketchProfile') return [control(node,'sketch-profile',{profile:window.sketchProfileState?.() || null})];
       if (node.id==='screenGainPreview') return [control(node,'gain-preview',{grid:readScreenGain()})];
       if (node.matches('input')) {
         const source = node.getAttribute('aria-describedby');
-        return [control(node, node.id==='modelingHistorySearch' ? 'search' : node.type, {value: node.value, active: node.checked,
+        return [control(node, node.type, {value: node.value, active: node.checked,
           placeholder: node.placeholder, error: node.validationMessage,
           note: (source && get(source)?.textContent) || node.labels?.[0]?.querySelector('small')?.textContent,
           min: node.min, max: node.max, step: node.step, length: node.maxLength})];

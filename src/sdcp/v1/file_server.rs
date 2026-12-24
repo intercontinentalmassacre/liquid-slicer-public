@@ -45,6 +45,7 @@ impl FileOffer {
         mut file: File,
         size: u64,
         checksum: &str,
+        ctb: bool,
     ) -> Result<Self> {
         let server = Server::http((local, 0)).map_err(|e| anyhow!("{e}"))?;
         let port = server
@@ -52,7 +53,8 @@ impl FileOffer {
             .to_ip()
             .context("Нет адреса HTTP")?
             .port();
-        let route = format!("/{}.goo", token()?);
+        let extension = if ctb { "ctb" } else { "goo" };
+        let route = format!("/{}.{extension}", token()?);
         let tag = Header::from_bytes("ETag", checksum).unwrap();
         let content = Header::from_bytes("Content-Type", "application/octet-stream").unwrap();
         let offer = Self {
@@ -64,7 +66,7 @@ impl FileOffer {
         let active = Arc::clone(&offer.active);
         let read = Arc::clone(&offer.read);
         thread::Builder::new()
-            .name("sdcp-goo-http".into())
+            .name("sdcp-print-http".into())
             .spawn(move || -> io::Result<()> {
                 while active.load(Ordering::Acquire) {
                     let Some(req) = server.recv_timeout(Duration::from_millis(150))? else {

@@ -37,17 +37,6 @@ for(const count of [8,48,360]) {
     assert.equal(cap.length,count,'the cap spans its entire triangle fan');
     assert(cap.every(f=>f>=6*count && f<totalPerPart && f%2===parity));
   }
-  const surfaceHit=[1,.25,.25];
-  assert.equal(g.sketchFrame(surfaceHit,false),null,'a cylinder side requires a tangent datum');
-  const tangent=g.sketchFrame(surfaceHit,true);
-  assert.ok(tangent);
-  const [x,y,z]=tangent.origin;
-  const radial=[x-12, ((y-3)-(z+7))*Math.SQRT1_2];
-  assert.ok(Math.abs(Math.hypot(...radial)-10)<1e-4);
-  assert.ok(Math.abs(tangent.normal[0]-radial[0]/10)<1e-5);
-  assert.ok(Math.abs(tangent.normal.reduce((sum,v,i)=>sum+v*tangent.x[i],0))<1e-6);
-  assert.equal(g.sketchFrame([6*count+1,.2,.3],true),null);
-  assert.ok(g.sketchFrame([6*count+1,.2,.3],false),'a cap accepts an ordinary sketch');
   assert.equal(g.surface(totalPerPart,0,totalPerPart).length,0,'selection stays on the active part');
 }
 const box=cylinders(4);

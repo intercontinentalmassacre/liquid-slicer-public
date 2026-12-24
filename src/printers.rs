@@ -37,6 +37,8 @@ pub struct Machine {
     pub name: String,
     #[serde(default)]
     pub format: Format,
+    #[serde(default)]
+    pub dual_format: bool,
     pub ctb_version: Option<u8>,
     pub bed: [f64; 3],
     pub pixels: [u32; 2],

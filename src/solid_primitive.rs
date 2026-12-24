@@ -2,10 +2,7 @@
 use anyhow::{Result, bail, ensure};
 use std::f64::consts::TAU;
 
-mod polygon;
-pub(crate) use polygon::run as run_polygon;
-
-pub(crate) const SECTIONS: usize = 96;
+const SECTIONS: usize = 96;
 const LATITUDES: usize = 48;
 type Point = [f64; 3];
 type Face = [u32; 3];

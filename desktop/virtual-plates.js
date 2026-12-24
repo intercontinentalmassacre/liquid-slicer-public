@@ -1,11 +1,11 @@
 (() => {
   let plates={active:0,rows:[{name:'Стол 1',locked:false,parts:0,printable:0}]};
   const editCommands=new Set([
-    'open','replace_model','plane_cut','repair','edit_faces','auto_orient','boolean','surface_text','finish_edge','edit_edge_feature','cad_extrude', 'cad_linear_pattern', 'cad_circular_pattern','set_feature_tip',
+    'open','replace_model','plane_cut','repair','edit_faces','auto_orient','surface_text',
     'add_drain_plug','bake_cavity','bake_texture','mirror_supports','group','ungroup','group_transform',
     'orient','reset_scale','mirror','place_face','align_faces','duplicate','arrange','remove','cut','paste','undo_plate','redo_plate',
     'split_objects','set_instances','merge_objects','rename','add_primitive','center_selection',
-    'drop_selection','fit_selection','convert_units','size_selection','position_hole','remove_feature','part_settings','part_flags',
+    'drop_selection','fit_selection','convert_units','part_settings','part_flags',
     'preview_repair_triangle','add_repair_triangle'
   ]);
   window.isLockedPlateEdit=cmd=>editCommands.has(cmd);

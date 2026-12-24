@@ -59,6 +59,7 @@ def smoke(install, home):
         window.set_default_size(1100, 800)
         manager = WebKit.UserContentManager()
         view = WebKit.WebView(user_content_manager=manager)
+        view.get_settings().set_enable_write_console_messages_to_stdout(True)
         editor = desktop.DesktopEditor(window, view, initial_paths)
         manager.connect("script-message-received::liquid", editor.receive)
         manager.register_script_message_handler("liquid", None)
@@ -67,7 +68,7 @@ def smoke(install, home):
         view.load_html(page, None)
         return window, view, editor
 
-    window, view, editor = open_editor(paths)
+    window, view, editor = open_editor([])
 
     def wait(description, predicate):
         limit = time.monotonic() + 30
@@ -91,6 +92,75 @@ def smoke(install, home):
                 and scene.frame and not scene.frame["empty"] and scene.frame["draws"]
                 and js("Boolean(viewer.token) && viewer.token").to_string() == editor.scene[0])
 
+    assert editor.chrome.pages.get_n_toggles() == 2
+    from build_plate import export_stl, primitive
+    stl, ctb = home / "plate.stl", home / "plate.ctb"
+    export_stl([primitive("cube", [4, 4, .3])], stl)
+    subprocess.run([install / desktop.resin.ENGINE_NAME, "slice", "--printer", "elegoo-mars-2-pro",
+                    "--layer", "0.05", stl, ctb], check=True)
+    wait("open action", editor.chrome.open_action.get_enabled)
+    editor.chrome.open_action.activate(None)
+    dialog = wait("file chooser", lambda: next((w for w in desktop.Gtk.Window.get_toplevels()
+                                               if isinstance(w, desktop.Gtk.FileChooserDialog)), None))
+    dialog.set_file(Gio.File.new_for_path(str(ctb)))
+    wait("CTB selectable", lambda: dialog.get_file() and dialog.get_file().get_path() == str(ctb))
+    dialog.response(desktop.Gtk.ResponseType.ACCEPT)
+    wait("external CTB mask", lambda: editor.external_preview_active and editor.layer_preview.layers
+         and js("showingLayers && externalLayers && !layoutPending && nativeMaskFrame > 0").to_boolean())
+    assert editor.layer_preview.path == ctb and not editor.parts
+    print("Opened CTB via Prepare file chooser and displayed a layer mask")
+    window.destroy()
+    window, view, editor = open_editor([])
+    controls = editor.prepare_sidebar.controls
+    wait("printer profile", lambda: controls.get("pickPrinter"))
+    js("get('editPrinter').click()")
+    fmt = wait("format selector", lambda: controls.get("outputFormat"))[1]
+    assert js("desktopJobProfile('printers').outputFormat").to_string() == "goo"
+    key = home / "example.key"
+    key.write_bytes(os.urandom(32))
+    controls["chooseCtbKey"][0].emit("clicked")
+    chooser = wait("key chooser", lambda: next((w for w in desktop.Gtk.Window.get_toplevels()
+                                               if isinstance(w, desktop.Gtk.FileChooserDialog) and w.get_visible()), None))
+    chooser.set_file(Gio.File.new_for_path(str(key)))
+    wait("key selected", lambda: chooser.get_file() and chooser.get_file().get_path() == str(key))
+    chooser.response(desktop.Gtk.ResponseType.ACCEPT)
+    wait("key reference", lambda: controls.get("clearCtbKey"))
+    fmt.set_selected(1)
+    wait("CTB job", lambda: js("desktopJobProfile('printers').outputFormat === 'ctb'").to_boolean())
+    assert str(key) not in js("JSON.stringify(projectSettings())").to_string()
+    js("get('savePrinter').click()")
+    wait("saved CTB profile", lambda: any(p.get("outputFormat") == "ctb" for p in desktop.resin.read_profiles()["printers"]))
+    controls["clearCtbKey"][0].emit("clicked")
+    wait("key unlinked", lambda: not controls.get("clearCtbKey"))
+    assert key.exists()
+    fmt.set_selected(0)
+    wait("GOO job", lambda: js("desktopJobProfile('printers').outputFormat === 'goo'").to_boolean())
+    js("get('savePrinter').click()")
+    wait("saved GOO profile", lambda: any(p.get("outputFormat") == "goo" for p in desktop.resin.read_profiles()["printers"]))
+    js("get('closePrinter').click()")
+    print("Mars 5 Ultra: GOO default, CTB file picker, format switch and unlink passed")
+    wait("primitive menu on an empty plate", lambda: controls.get("primitiveTools"))[1].set_expanded(True)
+    selector = wait("primitive selector", lambda: controls.get("primitiveKind"))[1]
+    assert [item[0] for item in selector.options] == ["cube", "cylinder", "sphere", "cone"]
+    for index, (kind, _) in enumerate(selector.options):
+        wait("ready to choose " + kind, lambda: selector.is_sensitive() and js(
+            "!layoutPending && !active && !get('primitiveKind').matches(':disabled')").to_boolean())
+        selector.set_selected(index)
+        wait(kind, lambda: js("get('primitiveKind').value").to_string() == kind
+             and controls["addPrimitive"][0].is_sensitive()
+             and js("!get('addPrimitive').matches(':disabled') && !active && !layoutPending").to_boolean())
+        controls["addPrimitive"][0].emit("clicked")
+        try:
+            wait("loading " + kind, lambda: len(editor.parts) == index + 1 and editor.scene
+                 and js("viewer.token").to_string() == editor.scene[0])
+        except AssertionError:
+            print([part.name for part in editor.parts], editor.busy,
+                  js("JSON.stringify({layoutPending,active,parts:parts.length,token:viewer.token,status:get('status')?.textContent})").to_string())
+            raise
+        np.testing.assert_allclose(np.ptp(editor.parts[-1].original, axis=0), [20, 20, 20], atol=.01)
+    print("Added four separate primitives from the native Prepare sidebar")
+    window.destroy()
+    window, view, editor = open_editor(paths)
     wait("rendering imported STEP, IGES and 3DM on the native 3D bed", scene_ready)
     assert [part.name for part in editor.parts] == [path.name for path in paths]
     for part in editor.parts[:2]:
@@ -98,6 +168,11 @@ def smoke(install, home):
     np.testing.assert_allclose(np.ptp(editor.parts[2].original, axis=0), [2, 2, .25], atol=.05)
     print("Native GTK OpenGL rendered CAD meshes from STEP, IGES and 3DM")
 
+    js("get('mode').value='none'; get('slice').click()")
+    goo, target = wait("slicing on Mars 5 Ultra without a key", lambda: editor.result)
+    assert target == 'mars5-ultra' and goo.suffix == '.goo'
+    wait("GOO complete", lambda: js("ready && !active").to_boolean())
+    print("Saved printer format and sliced GOO on Mars 5 Ultra without a key")
     first = editor.parts[0]
     js(f"get('machine').value = {json.dumps(printer)}; get('machine').onchange()")
     js(f"edit('orient', {{selection:[{json.dumps(first.id)}], angles:[0,0,45], scale:120, xy:[15,5]}})")

@@ -458,10 +458,31 @@ function fill(id,keys,p){
   get(id).value=p.name;
   for(const k of keys){const field=get(k);if(field.type==='checkbox')field.checked=!!p[k];else field.value=p[k]??'';}
 }
+let ctbKeys={};
+function selectedFormat(){
+  const spec=machines[get('machine').value];
+  return spec?.dual_format ? get('outputFormat').value : spec?.format || 'ctb';
+}
+function showCtbKey(){
+  const model=get('machine').value, spec=machines[model], key=ctbKeys[model];
+  get('outputFormatRow').hidden=!spec?.dual_format;
+  get('ctbKeyGroup').hidden=!spec?.needs_ctb_key;
+  get('clearCtbKey').hidden=!key?.saved;
+  get('ctbKeyHint').textContent=key?.available ? (key.saved ? 'Ключ CTB привязан к модели принтера.' : 'Ключ CTB задан через окружение.') :
+    key?.configured ? 'Файл ключа недоступен или имеет неверный размер.' :
+    (spec?.dual_format ? 'Для GOO ключ не нужен. ' : '')+'Для CTB v4 выберите файл ключа (32 байта).';
+}
+function loadOutputFormat(profile){
+  get('outputFormat').value=profile?.outputFormat==='ctb'?'ctb':'goo';
+  get('ctbKeyError').hidden=true;
+}
+get('chooseCtbKey').onclick=()=>post({cmd:'ctb_key',model:get('machine').value});
+get('clearCtbKey').onclick=()=>post({cmd:'ctb_key',model:get('machine').value,clear:true});
 function summaries(){
   const spec=machines[get('machine').value];
   if(!spec)return;
-  const exposureSupported=['ctb','gktwo.ctb'].includes(spec.format || 'ctb');
+  showCtbKey();
+  const exposureSupported=['ctb','gktwo.ctb'].includes(selectedFormat());
   get('addExposureCalibration').dataset.unsupported=String(!exposureSupported);
   get('calibrationDose').disabled=!exposureSupported;
   get('exposureCalibrationHint').textContent=exposureSupported
@@ -476,7 +497,7 @@ function summaries(){
   get('pickPrinter').title='Выбрать принтер · '+get('printerName').textContent;
   get('deviceBed').textContent=dims+' мм';
   get('devicePixels').textContent=spec.pixels.join(' × ')+' пкс';
-  get('deviceFormat').textContent=spec.format_label;
+  get('deviceFormat').textContent=spec.dual_format ? (selectedFormat()==='goo'?'GOO V3.0':'Encrypted CTB v4') : spec.format_label;
   get('deviceLink').textContent=connection;
   for(const [override,key] of Object.entries(materialOverrides)){
     get(override).placeholder=get(key).value || 'Авто';
@@ -498,6 +519,7 @@ function summaries(){
 function device(p){
   fill('pname',['ip'],p||{name:'',ip:''});
   loadScreenGain(p?.screenGain);
+  loadOutputFormat(p);
   get('machine').value=p?p.model:'mars5-ultra';if(!p)showProfile('printers');
   loadPrintPreset();
 }
@@ -506,7 +528,8 @@ get('printers').onchange=()=>{
   device(selected);dirty();
   if(selected)post({cmd:'choose_printer',name:selected.name});
 };
-get('machine').onchange=()=>{loadScreenGain();loadPrintPreset();dirty();};
+get('machine').onchange=()=>{loadOutputFormat(null);loadScreenGain();loadPrintPreset();summaries();dirty();};
+get('outputFormat').onchange=()=>{summaries();controls();};
 get('diameter').oninput=()=>{get('diameter').dataset.edited='true';};
 get('settings').addEventListener('input',e=>{
   if(e.target.id==='supportDisplayMode')return;
@@ -633,6 +656,16 @@ host.onMessage(m=>{
     if(m.models.some(([id])=>id===current))select.value=current;
     if(current&&current===select.value&&viewer.token)post({cmd:'model',model:current,token:viewer.token});
     else model();
+  }
+  if(m.ctbKeys)ctbKeys=m.ctbKeys;
+  if(m.ctbKey){
+    ctbKeys[m.ctbKey.model]=m.ctbKey;
+    get('ctbKeyError').hidden=true;
+    showCtbKey();
+  }
+  if(m.ctbKeyError && m.keyModel===get('machine').value){
+    get('ctbKeyError').textContent=m.ctbKeyError;
+    get('ctbKeyError').hidden=false;
   }
   if(m.profiles){
     if(m.machines){

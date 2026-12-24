@@ -66,10 +66,6 @@ def build(reuse):
         shutil.copyfile(ROOT / 'desktop' / name, app / name)
     for name in ('LICENSE', 'THIRD_PARTY.md'):
         shutil.copyfile(ROOT / name, app / name)
-    (app / 'docs/examples').mkdir(parents=True, exist_ok=True)
-    for name in ('liquidmodel.md', 'liquidmodel.schema.json', 'examples/two-hole-plate.liquidmodel', 'examples/hole-row.liquidmodel',
-                 'examples/bolt-circle.liquidmodel'):
-        shutil.copyfile(ROOT / 'docs' / name, app / 'docs' / name)
     subprocess.run([sys.executable, ROOT / 'desktop/build_assets.py', app / 'desktop.html'], check=True)
     shutil.copyfile(ROOT / 'target' / target / 'release/liquid-slicer-engine.exe', app / 'liquid-slicer-engine.exe')
     gui = OUT / 'Liquid Slicer.exe'

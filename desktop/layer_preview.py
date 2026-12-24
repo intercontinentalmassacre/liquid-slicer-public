@@ -7,6 +7,8 @@ import subprocess
 import threading
 
 
+LAYER_FORMATS = ("ctb", "goo", "fdg")
+
 STACK_OPTIONS = {
     "max_size": (1024, 16, 4096),
     "delay_ms": (100, 10, 10000),
@@ -16,10 +18,11 @@ STACK_OPTIONS = {
 
 
 class LayerPreview:
-    def __init__(self, codec, path, token, post, external=False):
+    def __init__(self, codec, path, token, post, external=False, *, model=None):
+        self.model = model
         self.path, self.codec, self.token, self.post = path, codec, token, post
         self.format = path.suffix.lower().lstrip(".")
-        if self.format not in ("ctb", "goo", "fdg"):
+        if self.format not in LAYER_FORMATS:
             raise ValueError("Неизвестный формат слоёв.")
         self.cancelled = threading.Event()
         self.layers = []
@@ -36,7 +39,8 @@ class LayerPreview:
             self.cup_cancelled.set()
 
     def command(self, name, *args, cancel=None):
-        with subprocess.Popen([str(self.codec), name, str(self.path), *args],
+        from resin_editor import engine_env
+        with subprocess.Popen([str(self.codec), name, str(self.path), *args], env=engine_env(self.model),
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
             while not self.cancelled.is_set() and not (cancel and cancel.is_set()):
                 try:

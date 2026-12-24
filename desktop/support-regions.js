@@ -89,56 +89,27 @@ function supportRegionGeometry(xyz, faces, {normals, twins}){
       const n=normals.subarray(f*3,f*3+3);
       return dot(n,n0)<1-1e-7 && dot(n,n1)<1-1e-7;
     });
-    return isCylinder ? {region,axis,radius,center:center.map((value,i)=>value+p[i])} : null;
+    return isCylinder ? region : null;
   }
-  function classify(seed,first,end){
+  function surface(seed,first=0,end=faces.length/3){
     const include=f=>f>=first && f<end;
-    if(!Number.isInteger(seed) || !include(seed) || seed<0 || seed>=faces.length/3)return null;
+    if(!Number.isInteger(seed) || !include(seed) || seed<0 || seed>=faces.length/3)return [];
     const patch=planar(seed,include);
-    if(!patch.length)return {region:[seed]};
+    if(!patch.length)return [seed];
     const normal=normals.subarray(seed*3,seed*3+3);
-    let attempts=0, smoothEdges=0;
+    let attempts=0;
     const edges=boundary(patch);
     for(const seam of edges){
       const neighbor=Math.floor(twins[seam]/3);
       if(neighbor<0 || !include(neighbor))continue;
       const j=3*neighbor, cosine=normal[0]*normals[j]+normal[1]*normals[j+1]+normal[2]*normals[j+2];
       if(cosine<.49 || cosine>1-1e-8)continue;
-      if(cosine>.96)smoothEdges++;
       if(attempts++<4){
         const cylinder=cylinderAt(seam,seed,include);
         if(cylinder)return cylinder;
       }
     }
-    return {region:patch,smooth:edges.length>0 && smoothEdges===edges.length};
-  }
-  function surface(seed,first=0,end=faces.length/3){
-    return classify(seed,first,end)?.region ?? [];
-  }
-  function sketchFrame(hit,tangent){
-    const face=hit[0], shape=classify(face,0,faces.length/3);
-    if(!shape || !!shape.axis!==tangent || shape.smooth)return null;
-    let origin=point(hit), normal=Array.from(normals.subarray(3*face,3*face+3));
-    if(!Math.hypot(...normal))return null;
-    const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
-    let x;
-    if(tangent){
-      const delta=origin.map((v,i)=>v-shape.center[i]), along=dot(delta,shape.axis);
-      const radial=delta.map((d,i)=>d-along*shape.axis[i]), length=Math.hypot(...radial);
-      if(!length)return null;
-      const unit=radial.map(v=>v/length);
-      origin=origin.map((v,i)=>v+unit[i]*(shape.radius-length));
-      normal=dot(normal,unit)<0 ? unit.map(v=>-v) : unit;
-      const dominant=shape.axis.reduce((j,v,i,a)=>Math.abs(v)>Math.abs(a[j]) ? i : j,0);
-      x=shape.axis.map(v=>shape.axis[dominant]<0 ? -v : v);
-    }else{
-      // Prefer local X unless the face is almost perpendicular to it.
-      const k=Math.abs(normal[0])>.95 ? 1 : 0;
-      const projected=normal.map((n,i)=>(i===k ? 1 : 0)-n*normal[k]);
-      const len=Math.hypot(...projected);
-      x=projected.map(v=>v/len);
-    }
-    return {origin,x,normal};
+    return patch;
   }
   function bounds(region){
     const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
@@ -432,5 +403,5 @@ function supportRegionGeometry(xyz, faces, {normals, twins}){
     }
     return {patches,limited:false};
   }
-  return {planar,surface,sketchFrame,overhangs,bounds,boundary,section,sample,projection,coverage,edgeVertices:c=>[faces[c],faces[next(c)]]};
+  return {planar,surface,overhangs,bounds,boundary,section,sample,projection,coverage,edgeVertices:c=>[faces[c],faces[next(c)]]};
 }

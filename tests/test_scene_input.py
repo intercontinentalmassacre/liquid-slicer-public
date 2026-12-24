@@ -1,6 +1,5 @@
 """Native preparation controls use the same viewport and edit sequence as the mesh."""
 import json
-import math
 from pathlib import Path
 import sys
 import unittest
@@ -33,85 +32,6 @@ class SceneInputTests(unittest.TestCase):
         value.to_string.return_value = json.dumps(frame)
         self.surface.receive(None,value)
 
-    def test_dimensions_are_visible_and_never_hit_targets(self):
-        item = dict(start=[100, 100], end=[180, 100], tick=[0, 5],
-                    extensions=[[[100, 84], [100, 100]], [[180, 84], [180, 100]]],
-                    label=[140, 85], text="X 12 мм")
-        self.sync(dict(self.frame, dimensions=[item], shapes=[]))
-        self.assertTrue(any(label[2] == "X 12 мм" for label in self.surface.labels))
-        self.assertTrue(any(shape.width == 1 and not shape.hit for shape in self.surface.shapes))
-        self.assertEqual(self.surface.hit_at(140, 100), "")
-        self.assertEqual(self.surface.hit_at(140, 85), "")
-        self.sync(dict(self.frame, dimensions=[], shapes=[]))
-        self.assertFalse(any(label[2] == "X 12 мм" for label in self.surface.labels))
-
-    def test_gost_dimensions_rotate_and_clear_without_hits(self):
-        item = dict(lines=[[[100, 84], [100, 100]], [[100, 100], [180, 100]]],
-                    arrows=[[[100, 100], [106, 98], [106, 102]]],
-                    label=[140, 92], angle=0.4, text="X 12 мм")
-        self.sync(dict(self.frame, dimensions=[item], shapes=[]))
-        self.assertEqual(self.surface.dimension_labels[0][:4], (140, 92, "X 12 мм", .4))
-        self.assertTrue(any(shape.fill == self.surface.foreground for shape in self.surface.shapes))
-        self.assertEqual(self.surface.hit_at(100, 100), "")
-        self.assertEqual(self.surface.hit_at(140, 92), "")
-        snapshot = Gtk.Snapshot.new()
-        self.surface.do_snapshot(snapshot)
-        self.sync(dict(self.frame, dimensions=[], shapes=[]))
-        self.assertEqual(self.surface.dimension_labels, [])
-
-    def test_editable_dimension_double_click_and_async_session(self):
-        item = dict(lines=[], arrows=[], label=[140, 92], angle=math.pi / 2,
-                    text="12 мм", edit=dict(kind="length", index=1))
-        self.sync(dict(self.frame, dimensions=[item], shapes=[], sketchEditing=True))
-        self.surface.dimension_action = Mock()
-        self.surface.send = Mock()
-        gesture = Mock()
-        gesture.get_current_button.return_value = 1
-        gesture.get_current_event_state.return_value = 0
-        self.assertIsNotNone(self.surface.dimension_hit(140, 92))
-        self.assertIsNone(self.surface.dimension_hit(160, 92))
-        self.surface.point(None, 280, 204)
-        self.assertEqual(self.surface.get_tooltip_text(), "Дважды щёлкните, чтобы изменить размер")
-        for _ in range(2):
-            self.surface.begin(gesture, 280, 204)
-            self.surface.end(gesture, 0, 0)
-        self.surface.send.assert_not_called()
-        self.surface.dimension_action.assert_called_once_with("begin", target=item["edit"], session=1)
-        self.assertIsNone(self.surface.dimension_popover)
-        self.surface.dimension_field(dict(session=99, value=12))
-        self.assertIsNone(self.surface.dimension_popover)
-        self.surface.dimension_field(dict(session=1, close=True))
-        self.assertIsNone(self.surface.dimension_active)
-        self.surface.dimension_field(dict(session=1, value=12))
-        self.assertIsNone(self.surface.dimension_popover)
-
-    def test_angular_arc_hit_excludes_extensions_and_yields_to_edge_picking(self):
-        item = dict(lines=[[[100, 100], [150, 100]], [[150, 100], [170, 120]]],
-                    hitLines=[[[150, 100], [170, 120]]], arrows=[], label=[175, 125],
-                    angle=0, text="90°", edit=dict(kind="angle", index=0, revision=3))
-        frame = dict(self.frame, dimensions=[item], shapes=[], sketchEditing=True)
-        self.sync(frame)
-        self.assertEqual(self.surface.dimension_hit(160, 110), item["edit"])
-        self.assertIsNone(self.surface.dimension_hit(120, 100))
-        self.sync(dict(frame, sketchAnglePicking=True))
-        self.assertIsNone(self.surface.dimension_hit(160, 110))
-        self.assertIsNone(self.surface.dimension_hit(175, 125))
-
-    def test_point_distance_hits_line_and_number_and_yields_to_point_picking(self):
-        line = [[120, 110], [200, 150]]
-        item = dict(lines=[[[100, 150], line[0]], [[180, 190], line[1]], line],
-                    hitLines=[line], arrows=[], label=[165, 121], angle=math.atan2(40, 80),
-                    text="25,5", edit=dict(kind="pointDistance", index=2))
-        frame = dict(self.frame, dimensions=[item], shapes=[], sketchEditing=True)
-        self.sync(frame)
-        self.assertEqual(self.surface.dimension_hit(135, 117.5), item["edit"])
-        self.assertEqual(self.surface.dimension_hit(185, 142.5), item["edit"])
-        self.assertEqual(self.surface.dimension_hit(165, 121), item["edit"])
-        self.assertIsNone(self.surface.dimension_hit(110, 130))
-        self.sync(dict(frame, sketchDistancePicking=True))
-        self.assertIsNone(self.surface.dimension_hit(135, 117.5))
-        self.assertIsNone(self.surface.dimension_hit(165, 121))
-
     def test_scaled_viewport_and_hit_regions(self):
         self.assertEqual(self.surface.local(700,420),(350,200))
         self.assertEqual(self.surface.hit_at(350,200),"sizeX")
@@ -120,16 +40,6 @@ class SceneInputTests(unittest.TestCase):
         self.assertTrue(self.surface.do_contains(700,420))
         self.assertFalse(self.surface.do_contains(200,100))  # Lowest-face button
         self.assertFalse(self.surface.do_contains(50,840))  # Status bar
-
-    def test_cad_edge_hover_uses_viewport_coordinates_and_clears_on_leave(self):
-        self.sync(dict(self.frame, edgePicking=True, shapes=[]))
-        self.surface.send = Mock()
-        self.surface.point(None, 400, 420)
-        self.assertEqual(self.surface.pending_motion,
-                         dict(phase="edge-hover", x=200, y=200, token="model"))
-        self.surface.leave()
-        self.assertIsNone(self.surface.pending_motion)
-        self.surface.send.assert_called_once_with(dict(phase="edge-hover", x=None, y=None, token="model"))
 
     def test_cut_pin_uses_projected_polygon_for_drawing_and_hits(self):
         points = [[-20, 0], [0, -20], [20, 0], [0, 20]]

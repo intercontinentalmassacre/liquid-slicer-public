@@ -32,8 +32,6 @@ import app_dialogs
 import mesh_repair
 import repair_triangle
 import geometry_diagnostics
-from cad_preview import (AUX_ACTIONS, CAD_ACTIONS, EXTRUSION_ACTIONS, CadPreviewWorker,
-                         calculate_preview, encode_preview_chunk, run_cad_edit)
 from support_links import MAX_LINKS, live_links, map_links, remap_links
 from auto_orientation import orient_selection
 import project_file
@@ -42,8 +40,8 @@ from plate_bar import PlateBar
 from plate_editor import PlateEditor, LOCKED_EDITS, PLATE_COMMANDS
 from virtual_plates import Plate, RaftLayoutChange, message_marks, offset_marks, remap_marks
 import print_transfer
-from build_plate import Part, LayoutCollision, arrange, check_layout, combined, place_pasted, ranges, remap_contacts, selected_members, transform_group, placement_tool, resize_selection, position_hole, read_model, export_stl, split_objects, set_instances, merge_objects, STEP_DETAILS, CAD_FORMATS, MODEL_FORMATS
-from layer_preview import LayerPreview
+from build_plate import Part, LayoutCollision, arrange, check_layout, combined, place_pasted, ranges, remap_contacts, selected_members, transform_group, placement_tool, primitive, read_model, export_stl, split_objects, set_instances, merge_objects, STEP_DETAILS, CAD_FORMATS, MODEL_FORMATS
+from layer_preview import LAYER_FORMATS, LayerPreview
 from stack_dialog import StackDialog
 from window_chrome import WindowChrome
 from layer_navigation import LayerNavigation
@@ -125,76 +123,19 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
         self.world_tokens = {}
         self.face_worker = ThreadPoolExecutor(max_workers=1)
         self.face_job = None
-        self.cad_preview_worker = CadPreviewWorker(GLib.idle_add)
-        self.cad_preview_serial = None
-        self.cad_preview_transfer = None
-        self.edge_input_key = self.edge_input_mesh = self.edge_input_cancel = None
-
-    def modeling_panel_key(self, _controller, key, _code, mods):
-        if not self.scene_toolbar.model_active or self.scene_input.sequence:
-            return False
-        focus = self.window.get_focus()
-        panel = self.scene_toolbar.model_panel
-        if not focus or not (focus.is_ancestor(panel) or focus.is_ancestor(panel.outline)):
-            return False
-        if mods & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK |
-                   Gdk.ModifierType.SUPER_MASK | Gdk.ModifierType.SHIFT_MASK):
-            return False
-        widget = focus
-        while widget:
-            if isinstance(widget, (Gtk.Editable, Gtk.TextView, Gtk.Popover, Gtk.DropDown)):
-                return False
-            widget = widget.get_parent()
-        char = chr(Gdk.keyval_to_unicode(key)).lower()
-        command = "Escape" if key == Gdk.KEY_Escape else {"l": "l", "д": "l", "c": "c", "с": "c"}.get(char)
-        if not command or panel.stage not in ("sketch", "edge", "extrusion", "pattern"):
-            return False
-        if command in ("l", "c") and panel.stage != "sketch":
-            return False
-        payload = json.dumps(dict(key=command, native=True))
-        self.view.evaluate_javascript("window.modelingShortcut?.("+payload+")", -1, None, None, None, None, None)
-        return True
-
     def workspace(self):
         workspace = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        keys = Gtk.EventControllerKey()
-        keys.connect("key-pressed", self.modeling_panel_key)
-        workspace.add_controller(keys)
         split = app_dialogs.Adw.OverlaySplitView(
             vexpand=True, min_sidebar_width=320, max_sidebar_width=320,
             sidebar_width_unit=app_dialogs.Adw.LengthUnit.PX, pin_sidebar=True,
             enable_show_gesture=False)
         self.prepare_split = split
-        self.prepare_sidebar_host = Gtk.Stack()
-        self.prepare_sidebar_host.add_named(self.prepare_sidebar, "prepare")
-        self.prepare_sidebar_host.add_named(self.scene_toolbar.model_panel.outline_host, "outline")
-        split.set_sidebar(self.prepare_sidebar_host)
-        self.outline_visible = False
+        split.set_sidebar(self.prepare_sidebar)
         self.syncing_sidebar = False
-
-        def outline_changed(visible):
-            self.outline_visible = visible
-            self.syncing_sidebar = True
-            try:
-                if visible:
-                    split.set_min_sidebar_width(220)
-                    split.set_max_sidebar_width(220)
-                else:
-                    split.set_max_sidebar_width(320)
-                    split.set_min_sidebar_width(320)
-                self.prepare_sidebar_host.set_visible_child_name("outline" if visible else "prepare")
-                split.set_show_sidebar(visible or (not self.chrome.in_modeling and not self.chrome.in_preview and self.chrome.sidebar.get_active()))
-            finally:
-                self.syncing_sidebar = False
-
-        self.scene_toolbar.outline_changed = outline_changed
-        self.chrome.layout_changed = lambda width: self.scene_toolbar.set_wide(width >= 1100)
-        self.chrome.inspector_handler = self.scene_toolbar.toggle_inspector
-        self.scene_toolbar.inspector_changed = self.chrome.set_inspector_state
 
         def sidebar_toggled(widget, *_):
             # Reflect a narrow-window backdrop click or dismiss gesture in workspace state.
-            if not self.syncing_sidebar and not widget.get_show_sidebar() and self.prepare_sidebar.get_visible() and not self.chrome.in_modeling and not self.chrome.in_preview:
+            if not self.syncing_sidebar and not widget.get_show_sidebar() and self.prepare_sidebar.get_visible() and not self.chrome.in_preview:
                 self.view.evaluate_javascript("setSidebarExpanded(false)", -1, None, None, None, None, None)
 
         split.connect("notify::show-sidebar", sidebar_toggled)
@@ -209,41 +150,19 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
         scene.add_overlay(self.scene_toolbar.camera)
         scene.add_overlay(self.scene_toolbar.panel)
         scene.add_overlay(self.scene_toolbar)
-        scene.add_overlay(self.scene_toolbar.sketch)
         scene.connect("get-child-position", self.scene_toolbar.position_changed)
         scene_column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.plate_bar = PlateBar(self.view)
         scene_column.append(self.plate_bar)
         scene_column.append(scene)
         scene_column.append(self.chrome.empty_desk)
-        model_split = app_dialogs.Adw.OverlaySplitView(
-            vexpand=True, min_sidebar_width=294, max_sidebar_width=294,
-            sidebar_width_unit=app_dialogs.Adw.LengthUnit.PX, pin_sidebar=True,
-            sidebar_position=Gtk.PackType.END, enable_show_gesture=False,
-            sidebar=self.scene_toolbar.model_panel, content=scene_column, show_sidebar=False)
-        self.scene_toolbar.model_split = model_split
-
-        def model_sidebar_toggled(widget, *_):
-            if not self.scene_toolbar.updating and not widget.get_show_sidebar() and widget.get_collapsed():
-                self.scene_toolbar.inspector_requested = False
-                self.scene_toolbar.sync_inspector()
-
-        model_split.connect("notify::show-sidebar", model_sidebar_toggled)
-        model_split.connect("notify::collapsed", lambda *_: self.scene_toolbar.sync_inspector())
-        split.set_content(model_split)
+        split.set_content(scene_column)
 
         # Use the actual workspace allocation, including when window decorations
         # or the side-by-side layout would otherwise keep the surface too wide.
         workspace_bin = app_dialogs.Adw.BreakpointBin(child=split, width_request=320, height_request=1)
-        # On a narrow window the modeling panel overlays the canvas instead of
-        # forcing both sidebars and the scene beyond the available width.
-        model_narrow = app_dialogs.Adw.Breakpoint.new(app_dialogs.Adw.BreakpointCondition.parse("max-width: 950px"))
-        model_narrow.add_setter(model_split, "collapsed", True)
-        workspace_bin.add_breakpoint(model_narrow)
-        # Only the last matching Adw breakpoint applies.
         narrow = app_dialogs.Adw.Breakpoint.new(app_dialogs.Adw.BreakpointCondition.parse("max-width: 649px"))
         narrow.add_setter(split, "collapsed", True)
-        narrow.add_setter(model_split, "collapsed", True)
         workspace_bin.add_breakpoint(narrow)
         workspace.append(self.layer_controls)
         self.pages = Gtk.Stack(vexpand=True, hhomogeneous=False, vhomogeneous=False)
@@ -254,21 +173,6 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
         mask_page.append(self.mask_view.info)
         self.pages.add_named(mask_page, "mask")
         workspace.append(self.pages)
-        dock = Gtk.Box(halign=Gtk.Align.CENTER, margin_top=5, visible=False)
-        workspace.append(dock)
-
-        def place_modeling_rail(docked):
-            rail = self.scene_toolbar.sketch
-            if docked:
-                scene.remove_overlay(rail)
-                dock.append(rail)
-                rail.set_margin_bottom(6)
-            else:
-                dock.remove(rail)
-                scene.add_overlay(rail)
-            dock.set_visible(docked)
-
-        self.scene_toolbar.dock_changed = place_modeling_rail
         workspace.append(self.layer_controls.charts)
         workspace.append(self.layer_controls.analysis)
         workspace.append(self.layer_navigation)
@@ -368,7 +272,7 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
             from mask_editor import MaskEditor
 
             def open_copy(path, edited_index):
-                edited = LayerPreview(preview.codec, path, uuid4().hex, self.post_message, external=True)
+                edited = LayerPreview(preview.codec, path, uuid4().hex, self.post_message, external=True, model=preview.model)
                 self.clear_layers()
                 self.layer_preview = edited
                 self.external_preview_active = True
@@ -389,28 +293,29 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
         except (OSError, ValueError) as exc:
             self.post_message({"text": str(exc)})
 
+    def show_layer_file(self, path, token):
+        preview = LayerPreview(resin.APP / resin.ENGINE_NAME, path, token, self.post_message, external=True, model=self.printer)
+        self.clear_layers()
+        self.layer_preview = preview
+        self.external_preview_active = True
+        self.post_message({"dialogClosed": True, "externalOpened": True, "layerToken": preview.token})
+        threading.Thread(target=preview.load, daemon=True).start()
+
     def open_layer_file(self, message):
         dialog = Gtk.FileChooserDialog(title="Открыть готовую нарезку для просмотра", transient_for=self.window,
                                        action=Gtk.FileChooserAction.OPEN)
         dialog.add_buttons("Отмена", Gtk.ResponseType.CANCEL, "Открыть", Gtk.ResponseType.ACCEPT)
         filt = Gtk.FileFilter()
         filt.set_name("Готовая нарезка CTB, GOO, FDG")
-        for ext in ("ctb", "goo", "fdg"):
-            filt.add_pattern("*." + ext)
-            filt.add_pattern("*." + ext.upper())
+        for ext in LAYER_FORMATS:
+            filt.add_suffix(ext)
         dialog.add_filter(filt)
         def opened(response):
             if response != Gtk.ResponseType.ACCEPT:
                 return
             try:
                 path = Path(app_dialogs.local_path(dialog.get_file()))
-                preview = LayerPreview(resin.APP / resin.ENGINE_NAME, path,
-                                       message["layerToken"], self.post_message, external=True)
-                self.clear_layers()
-                self.layer_preview = preview
-                self.external_preview_active = True
-                self.post_message({"externalOpened": True, "layerToken": preview.token})
-                threading.Thread(target=preview.load, daemon=True).start()
+                self.show_layer_file(path, message["layerToken"])
             except (OSError, ValueError, TypeError) as exc:
                 self.post_message({"text": str(exc)})
 
@@ -437,6 +342,8 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
             return
         output, model = result
         spec = resin.MACHINES[model]
+        if spec.get("dual_format"):
+            spec = {**spec, "format_label": "GOO V3.0" if output.suffix.lower() == ".goo" else "Encrypted CTB v4"}
         self.busy = True
         defaults = self.transfer_destinations.setdefault((model, message.get("profile")), {})
 
@@ -548,8 +455,6 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
             entry = self.snapshot(message)
             self.undo_stack.append(ContactModeChange(entry, previous_mode) if previous_mode else entry)
             self.redo_stack.clear()
-        self.cancel_cad_preview()
-        self.release_edge_input()
         self.parts, self.model, self.plate_offset = parts, model, center
         if not hasattr(self, "plates"):
             self.plates, self.active_plate = [Plate("Стол 1")], 0
@@ -562,16 +467,11 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
         self._drain_shells = {}
         self.clear_layers()
         rows = []
-        from feature_editor import construction_origin
         vertex = 0
         for p, first, end in ranges(parts):
             rows.append(dict(id=p.id, group=p.group, name=p.name, instance=p.instance, size=p.size, baseSize=p.base_size, bottom=p.bottom, xy=p.xy, angles=p.angles, scale=p.scale, mirrored=p.mirrored,
                              first=first, end=end, vertex=vertex, vertexCount=len(p.xyz), settings=p.settings,
                              hidden=p.hidden, printEnabled=p.print_enabled, cutter=p.cutter))
-            rows[-1]["cadOrigin"] = construction_origin(p, display_only=not p.history).tolist()
-            if p.history:
-                rows[-1]["features"] = p.history.steps
-                rows[-1]["featureTip"] = p.history.tip
             vertex += len(p.xyz)
         payload = {"done": True, "models": self.list_models(), "parts": rows, "selected": self.selected, "selection": selected,
                    "plates": self.plate_state(), "plateOffset": center, "carryPoints": contacts, "carryDrains": drains, "carrySupportLinks": links, "layoutWarning": warning, "layoutResult": result_text, "collisions": collisions}
@@ -580,48 +480,11 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
         self.post_message(payload)
 
     def apply_groups(self, state):
-        self.cancel_cad_preview()
         # Selection metadata shares the current mesh, support preview and sliced file.
         self.parts = self.plates[self.active_plate].parts = state.parts
         self.selected = state.selected[0] if len(state.selected) == 1 else None
         self.post_message({"groups": {p.id: p.group for p in self.parts if p.group is not None},
                            "selection": state.selected})
-
-    def release_edge_input(self):
-        if cancel := getattr(self, "edge_input_cancel", None):
-            cancel.set()
-        self.edge_input_key = self.edge_input_mesh = self.edge_input_cancel = None
-
-    def request_edge_input(self, message):
-        from feature_editor import edge_feature_input
-
-        request, token = message.get("request"), message.get("token")
-        part_id, index = message.get("part"), message.get("index")
-        reply = dict(request=request, token=token, part=part_id, index=index)
-        part = next((p for p in self.parts if p.id == part_id and not p.hidden), None)
-        if (type(request) is not int or type(index) is not int or not self.scene or self.scene[0] != token
-                or part is None or self.busy or self.plates[self.active_plate].locked):
-            self.post_message({"edgeFeatureInput": dict(reply, error="Исходная форма недоступна. Выберите деталь ещё раз.")})
-            return
-        self.release_edge_input()
-        self.edge_input_key = (token, part_id, index, request)
-        cancel = self.edge_input_cancel = threading.Event()
-
-        def deliver(mesh, data):
-            if not self.closed and self.edge_input_cancel is cancel and self.scene and self.scene[0] == token:
-                self.edge_input_mesh = mesh
-                self.post_message({"edgeFeatureInput": {**reply, **data}})
-            return False
-
-        def calculate():
-            try:
-                mesh, data = edge_feature_input(part, index, cancel)
-            except Exception as exc:
-                mesh, data = None, {"error": str(exc)}
-            if not cancel.is_set():
-                GLib.idle_add(deliver, mesh, data)
-
-        self.face_worker.submit(calculate)
 
     def request_faces(self, message):
         request = message["faceRequest"]
@@ -878,129 +741,19 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
         self.busy = True
         threading.Thread(target=work, daemon=True).start()
 
-    def cancel_cad_preview(self, request=None):
-        if worker := getattr(self, "cad_preview_worker", None):
-            worker.cancel(request)
-        transfer = getattr(self, "cad_preview_transfer", None)
-        if transfer is not None and (request is None or request == transfer[0]["request"]):
-            self.cad_preview_transfer = None
-
-    def request_cad_preview_chunk(self, message):
-        transfer = self.cad_preview_transfer
-        if transfer is None:
-            return
-        reply, scene, parts, active, buffers = transfer
-        request = message.get("request")
-        if (type(request) is not int or request != reply["request"] or message.get("token") != reply["token"]
-                or self.scene is not scene or self.parts is not parts or self.active_plate != active):
-            return
-        stream, offset = message.get("stream"), message.get("offset")
-        chunk = encode_preview_chunk(buffers, stream, offset)
-        if chunk is None:
-            self.cancel_cad_preview(request)
-            result = {"error": "Некорректный диапазон сетки предпросмотра."}
-        else:
-            result = {"stream": stream, "offset": offset, "chunk": chunk}
-        self.post_message({"cadPreviewChunk": {**reply, **result}}, immediate=True)
-
-    def edge_edit_input(self, message):
-        if "picks" not in message:
-            return None
-        request = message.get("inputRequest")
-        key = (message.get("token"), message.get("part"), message.get("index"), request)
-        if (type(request) is not int or key != getattr(self, "edge_input_key", None)
-                or self.edge_input_mesh is None):
-            raise ValueError("Исходная форма изменилась. Выберите рёбра ещё раз.")
-        return self.edge_input_mesh
-
-    def request_cad_preview(self, message):
-        request, token = message.get("request"), message.get("token")
-        scene = self.scene
-        if type(request) is not int or request <= 0 or token != (scene[0] if scene else None):
-            return
-        parts, active = self.parts, self.active_plate
-        key = (active, token)
-        previous = getattr(self, "cad_preview_serial", None)
-        if previous is not None and previous[:2] == key and request <= previous[2]:
-            return
-        self.cad_preview_serial = (*key, request)
-        self.cancel_cad_preview()
-        action, part_id = message.get("action"), message.get("part")
-        reply = dict(request=request, token=token, part=part_id)
-
-        def deliver(result):
-            if (not self.closed and self.scene is scene and self.parts is parts and self.active_plate == active
-                    and not self.plates[active].locked):
-                buffers = result.pop("buffers", None)
-                if buffers is not None:
-                    self.cad_preview_transfer = (reply, scene, parts, active, buffers)
-                self.post_message({"cadPreview": {**reply, **result}}, immediate=True)
-
-        try:
-            if self.busy or self.plates[active].locked or (not scene and parts):
-                raise ValueError("Предпросмотр недоступен. Дождитесь загрузки сцены или разблокируйте стол.")
-            if action not in (*CAD_ACTIONS, *AUX_ACTIONS):
-                raise ValueError("Эта операция не поддерживает предпросмотр.")
-            feature = message.get("feature")
-            creating = (action == "cad_extrude" and message.get("index") is None
-                        and isinstance(feature, dict) and feature.get("operation") == "new")
-            if action in AUX_ACTIONS:
-                ids = message.get("selection", [])
-                known = {part.id: part for part in parts}
-                if (not isinstance(ids, list) or not all(isinstance(item, str) and item in known for item in ids)
-                        or len(ids) != len(set(ids))):
-                    raise ValueError("Выделение изменилось. Снова выберите детали.")
-                selection = [known[item] for item in ids]
-            else:
-                selection = [] if creating else self.selection(message)
-                if (creating and part_id is not None or not creating and
-                        (len(selection) != 1 or selection[0].hidden or selection[0].id != part_id)):
-                    raise ValueError("Снова выберите одну видимую деталь.")
-            input_mesh = self.edge_edit_input(message) if action == "edit_edge_feature" else None
-        except (ValueError, TypeError) as exc:
-            self.post_message({"cadPreview": {**reply, "error": str(exc)}}, immediate=True)
-            return
-        bed, xy = BEDS[self.printer], tuple(getattr(self, "plate_offset", (0, 0)))
-        self.cad_preview_worker.submit(
-            request, lambda cancel: calculate_preview(action, parts, selection, message, bed, xy, cancel, input_mesh),
-            deliver)
-
     def edit_solid(self, message):
-        from mesh_boolean import OPERATIONS, boolean_plate
         from solid_engine import check_cancelled
 
-        self.cancel_cad_preview()
         selection = self.selection(message)
         parts = self.parts
         cmd = message["cmd"]
-        is_primitive = cmd == "add_primitive"
         is_text = cmd == "surface_text"
-        operation = message.get("operation", "separate" if is_primitive else None)
-        if cmd in (*EXTRUSION_ACTIONS, "edit_edge_feature", "set_feature_tip", "remove_feature") and (self.scene[0] if self.scene else None) != message.get("token"):
-            self.post_message({"plateIdle": True, "text": "Сцена изменилась. Выберите деталь ещё раз."})
-            return
-        try:
-            input_mesh = self.edge_edit_input(message) if cmd == "edit_edge_feature" else None
-        except ValueError as exc:
-            self.post_message({"plateIdle": True, "text": str(exc)})
-            return
         if is_text and (len(selection) != 1 or not self.scene or self.scene[0] != message.get("token")):
             self.post_message({"plateIdle": True, "text": "Снова выберите площадку одной модели."})
             return
-        if cmd == "finish_edge" and (len(selection) != 1 or selection[0].id != message.get("part")
-                                     or selection[0].hidden or not self.scene or self.scene[0] != message.get("token")):
-            self.post_message({"plateIdle": True, "text": "Снова выберите ребро видимой модели."})
-            return
-        if is_primitive and operation != "separate":
-            if operation not in (*OPERATIONS, "cutter"):
-                self.post_message({"plateIdle": True, "text": "Выберите действие с примитивом."})
-                return
-            if len(selection) != 1:
-                self.post_message({"plateIdle": True, "text": "Выберите одну модель для действия с примитивом."})
-                return
         points, drains = message.get("points", []), message.get("drains", [])
         links = message.get("supportLinks", [])
-        bed = BEDS[self.printer] if is_primitive and operation == "separate" else None
+        bed = None if is_text else BEDS[self.printer]
         cancel = self.solid_cancel = threading.Event()
         self.busy = True
 
@@ -1024,19 +777,13 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
                 if is_text:
                     from surface_text import text_plate
                     result = text_plate(parts, selection[0], message.get("mark"), message.get("spec", {}), points, drains, links)
-                elif cmd in CAD_ACTIONS:
-                    result = run_cad_edit(cmd, parts, selection, message, cancel, input_mesh)
-                elif cmd == "set_feature_tip":
-                    from feature_editor import set_feature_tip
-                    result = set_feature_tip(parts, selection, message, cancel)
-                elif cmd == "remove_feature":
-                    from feature_editor import remove_feature
-                    result = remove_feature(parts, selection, message, cancel)
-                elif is_primitive:
-                    from cad_aux_preview import edit_primitive
-                    result = edit_primitive(parts, selection, message, bed, points, drains, links, cancel)
                 else:
-                    result = boolean_plate(parts, selection, operation, message.get("base"), points, drains, links, cancel=cancel)
+                    added = primitive(message.get("kind"), message.get("dimensions"), cancel=cancel)
+                    try:
+                        added = place_pasted(parts, [added], bed)[0]
+                    except ValueError:
+                        pass  # Keep oversized primitives editable at the bed centre.
+                    result = parts + [added], [added.id], None
             except Exception as exc:
                 GLib.idle_add(finish, None, str(exc))
             else:
@@ -1232,53 +979,8 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
                                    "screenGainError": f"Не удалось открыть карту яркости. {exc}"})
         app_dialogs.present_dialog(dialog, load)
 
-    def edit_exact_layout(self, message):
-        if (message["cmd"] == "position_hole" and "refs" in message and
-                (not self.scene or self.scene[0] != message.get("token"))):
-            self.post_message({"plateIdle": True, "text": "Рёбра изменились. Выберите их ещё раз."})
-            return
-        parts, bed = self.parts, BEDS[self.printer]
-        ids = message.get("selection", [message.get("part", self.selected)])
-        self.busy = True
-
-        def finish(result, prepared, warning, collisions, error):
-            self.busy = False
-            if self.closed:
-                return False
-            try:
-                if error is not None:
-                    raise ValueError(error)
-                if self.parts is not parts:
-                    raise ValueError("Геометрия на столе изменилась. Снова выберите модели.")
-                if result is parts:
-                    self.post_message({"plateIdle": True})
-                else:
-                    selected = [p.id for p in selected_members(parts, ids)]
-                    self.update_plate(result, selected, message, warning, collisions=collisions, prepared=prepared)
-            except Exception as exc:
-                self.post_message({"plateIdle": True, "text": str(exc)})
-            return False
-
-        def work():
-            try:
-                result = (resize_selection(parts, ids, message.get("dimensions"))
-                          if message["cmd"] == "size_selection" else position_hole(parts, ids, message))
-                prepared, warning, collisions = None, "", []
-                if result is not parts:
-                    prepared = self.plate_model(result)
-                    warning, collisions = self.layout_warning(result, bed)
-            except Exception as exc:
-                GLib.idle_add(finish, None, None, "", [], str(exc))
-            else:
-                GLib.idle_add(finish, result, prepared, warning, collisions, None)
-
-        threading.Thread(target=work, daemon=True).start()
-
     def edit_plate(self, message):
         cmd = message["cmd"]
-        if cmd in ("size_selection", "position_hole"):
-            self.edit_exact_layout(message)
-            return
         parts = self.parts.copy()
         selection = self.selection(message)
         selected = [p.id for p in selection]
@@ -1512,41 +1214,6 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
             return str(exc), exc.regions if isinstance(exc, LayoutCollision) else []
         return "", []
 
-    def save_model_file(self, message):
-        selected = self.selection(message)
-        def done(text):
-            self.post_message({"dialogClosed": True, "plateIdle": True, "text": text})
-        if len(selected) != 1:
-            done("Выберите одну деталь для сохранения модели.")
-            return
-        part = selected[0]
-
-        def chosen(destination):
-            if not destination:
-                done("Сохранение модели отменено.")
-                return
-            path = Path(destination)
-            if path.suffix.lower() != ".liquidmodel":
-                path = path.with_name(path.name + ".liquidmodel")
-                if path.exists():
-                    done(f"Файл {path.name} уже существует. Выберите его в диалоге для замены.")
-                    return
-            def write():
-                from model_file import save
-                try:
-                    save(path, part)
-                    text = f"Модель сохранена в {path.name}."
-                except Exception as exc:
-                    text = f"Ошибка сохранения модели. {exc}"
-                finally:
-                    self.busy = False
-                done(text)
-            self.busy = True
-            threading.Thread(target=write, daemon=False).start()
-
-        app_dialogs.save_file(self.window, "Сохранить редактируемую модель", Path(part.name).stem + ".liquidmodel",
-                              "liquidmodel", chosen, lambda exc: done(str(exc)))
-
     def export_selected(self, message):
         selection = self.selection(message)
 
@@ -1750,16 +1417,16 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
         if replacing and len(selection) != 1:
             self.post_message({"dialogClosed": True, "text": "Выберите одну модель для замены."})
             return
-        dialog = Gtk.FileChooserDialog(title="Заменить модель" if replacing else "Открыть модель", transient_for=self.window,
+        dialog = Gtk.FileChooserDialog(title="Заменить модель" if replacing else "Открыть модели или готовую нарезку", transient_for=self.window,
                                        action=Gtk.FileChooserAction.OPEN)
         dialog.set_select_multiple(not replacing)
         dialog.add_buttons("Отмена", Gtk.ResponseType.CANCEL, "Заменить" if replacing else "Открыть", Gtk.ResponseType.ACCEPT)
         dialog.set_default_response(Gtk.ResponseType.ACCEPT)
         filt = Gtk.FileFilter()
-        filt.set_name("Модели STL, OBJ, 3MF, STEP, IGES и 3DM" if replacing else "Модели Liquid, STL, OBJ, 3MF, STEP, IGES и 3DM")
+        filt.set_name("Модели STL, OBJ, 3MF, STEP, IGES и 3DM" if replacing else "Модели и нарезка CTB, GOO, FDG")
         if not replacing:
-            filt.add_suffix("liquidmodel")
-            filt.add_mime_type("application/x-liquid-slicer-model")
+            for suffix in LAYER_FORMATS:
+                filt.add_suffix(suffix)
         filt.add_mime_type("model/stl")
         filt.add_mime_type("model/obj")
         filt.add_mime_type("model/step")
@@ -2011,9 +1678,6 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
         for name in ("batch_cancel", "solid_cancel"):
             if cancel := getattr(self, name, None):
                 cancel.set()
-        self.release_edge_input()
-        self.cancel_cad_preview()
-        self.cad_preview_worker.close()
         self.face_worker.shutdown(wait=False, cancel_futures=True)
         self.clear_layers()
         return False
@@ -2316,6 +1980,12 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
         threading.Thread(target=work, daemon=opening).start()
 
     def open_files(self, paths, message):
+        if any(p.suffix.lower().lstrip(".") in LAYER_FORMATS for p in paths):
+            if len(paths) != 1:
+                self.post_message({"dialogClosed": True, "text": "Откройте один файл нарезки отдельно от моделей."})
+                return
+            self.show_layer_file(paths[0], uuid4().hex)
+            return
         step_detail = getattr(self, "step_detail", "default")
         self.busy = True
         self.post_message({"loading": True, "text": "Загрузка моделей…"})
@@ -2331,9 +2001,7 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
 
         def load():
             try:
-                from model_file import load as load_editable_model
-                added = [load_editable_model(p) if p.suffix.lower() == ".liquidmodel" else
-                         Part.load(p.name, *read_model(p, step_detail=step_detail)) for p in paths]
+                added = [Part.load(p.name, *read_model(p, step_detail=step_detail)) for p in paths]
                 parts, warning = existing + added, ""
                 try:
                     parts = arrange(parts, bed)
@@ -2346,13 +2014,43 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
                 GLib.idle_add(finish, None, None, str(exc), None)
         threading.Thread(target=load, daemon=True).start()
 
+    def configure_ctb_key(self, model, clear):
+        if not resin.MACHINES.get(model, {}).get("needs_ctb_key"):
+            raise ValueError("Для этой модели не требуется ключ CTB.")
+
+        def save(path):
+            try:
+                resin.set_ctb_key(model, path)
+            except (ValueError, OSError) as exc:
+                self.post_message({"ctbKeyError": str(exc), "keyModel": model})
+                return
+            self.post_message({"ctbKey": resin.ctb_key_status(model)})
+
+        if clear:
+            save(None)
+            return
+        dialog = Gtk.FileChooserDialog(title="Ключ CTB · " + resin.MACHINES[model]["name"],
+                                       transient_for=self.window, action=Gtk.FileChooserAction.OPEN)
+        dialog.add_buttons("Отмена", Gtk.ResponseType.CANCEL, "Выбрать", Gtk.ResponseType.ACCEPT)
+
+        def opened(response):
+            if response == Gtk.ResponseType.ACCEPT:
+                try:
+                    save(app_dialogs.local_path(dialog.get_file()))
+                except ValueError as exc:
+                    self.post_message({"ctbKeyError": str(exc), "keyModel": model})
+
+        app_dialogs.present_dialog(dialog, opened)
+
     def manage_presets(self, m):
         cmd = m["cmd"]
         if cmd == "profiles":
             db = sla_profiles.load()
             selected = next((p for p in db["printers"] if p["name"] == db.get("selected_printers")), db["printers"][0])
             self.printer = selected["model"]
-            self.post_message({"profiles": db, "machines": resin.MACHINES, "preferences": self.preferences})
+            self.post_message({"profiles": db, "machines": resin.MACHINES, "preferences": self.preferences,
+                               "ctbKeys": {k: resin.ctb_key_status(k) for k, spec in resin.MACHINES.items()
+                                           if spec["needs_ctb_key"]}})
             return
         if cmd == "pick_print":
             model = m["model"]
@@ -2426,9 +2124,6 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
                 if mesh and mesh[0] == message["token"]:
                     self.send_chunk(message, mesh[1:])
                 return
-            if cmd == "sketch_dimension_field":
-                self.scene_input.dimension_field(message)
-                return
             if cmd == "scene_tools":
                 self.scene_toolbar.sync(message["state"])
                 return
@@ -2476,34 +2171,10 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
                 self.chrome.set_controls(message["state"])
                 self.syncing_sidebar = True
                 try:
-                    self.prepare_split.set_show_sidebar(self.outline_visible or (message["state"]["page"] == "prepareTab" and bool(message["state"]["sidebarExpanded"])))
+                    self.prepare_split.set_show_sidebar((message["state"]["page"] == "prepareTab" and bool(message["state"]["sidebarExpanded"])))
                 finally:
                     self.syncing_sidebar = False
                 self.plate_bar.sync(message["state"].get("plates"), self.chrome.in_preview)
-                return
-            if cmd == "edge_feature_input":
-                self.request_edge_input(message)
-                return
-            if cmd == "cad_preview":
-                self.request_cad_preview(message)
-                return
-            if cmd == "cad_preview_chunk":
-                self.request_cad_preview_chunk(message)
-                return
-            if cmd == "cancel_cad_preview":
-                request = message.get("request")
-                if type(request) is int and request > 0:
-                    self.cancel_cad_preview(request)
-                return
-            if cmd == "modeling_inspector_show":
-                if self.scene_toolbar.model_active:
-                    self.scene_toolbar.model_panel.show_fields()
-                    self.scene_toolbar.toggle_inspector(True)
-                    self.scene_toolbar.model_panel.focus_field(message.get("field"))
-                return
-            if cmd == "release_edge_input":
-                if self.edge_input_key and self.edge_input_key[-1] == message.get("request"):
-                    self.release_edge_input()
                 return
             if cmd == "placement_planes":
                 self.request_faces(message)
@@ -2514,8 +2185,6 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
                 return
             if self.busy:
                 return
-            if cmd == "plate_lock":
-                self.cancel_cad_preview()
             if self.plates[self.active_plate].locked and cmd in LOCKED_EDITS:
                 self.post_message({"plateIdle": True, "text": "Стол заблокирован. Снимите блокировку для редактирования."})
                 return
@@ -2529,11 +2198,8 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
                 except (ValueError, KeyError, OSError, configparser.Error) as exc:
                     self.post_message({"text": str(exc)})
                 return
-            if cmd == "sketch_grid_preferences":
-                enabled, size = message.get("enabled"), message.get("size")
-                if type(enabled) is not bool or type(size) not in (int, float) or size not in (.1, .5, 1, 2, 5, 10):
-                    raise ValueError("Проверьте параметры сетки эскиза.")
-                self.preferences = app_dialogs.save_preferences(dict(sketchGridEnabled=enabled, sketchGridSize=float(size)))
+            if cmd == "ctb_key":
+                self.configure_ctb_key(message["model"], message.get("clear") is True)
                 return
             if cmd == "preferences":
                 def apply(changes):
@@ -2603,10 +2269,8 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
                 self.prepare_batch(message)
             elif cmd == "auto_orient":
                 self.auto_orient_models(message)
-            elif cmd in ("boolean", "surface_text", "finish_edge", "cad_extrude", "cad_linear_pattern", "cad_circular_pattern", "edit_edge_feature", "set_feature_tip", "remove_feature"):
+            elif cmd == "surface_text":
                 self.edit_solid(message)
-            elif cmd == "save_model_file":
-                self.save_model_file(message)
             elif cmd == "export_selected":
                 self.export_selected(message)
             elif cmd in ("export_drain_plug", "add_drain_plug"):
@@ -2623,7 +2287,7 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
                 self.mirror_supports(message)
             elif cmd in ("group", "ungroup", "group_transform", "orient", "reset_scale", "mirror", "place_face", "align_faces", "duplicate", "remove",
                          "cut", "copy", "paste", "undo_plate", "redo_plate", "split_objects", "set_instances", "merge_objects", "rename", "add_primitive",
-                         "center_selection", "drop_selection", "fit_selection", "convert_units", "size_selection", "position_hole", "part_settings"):
+                         "center_selection", "drop_selection", "fit_selection", "convert_units", "part_settings"):
                 try:
                     self.edit_plate(message)
                 except ValueError as exc:
@@ -2647,7 +2311,7 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
                     return
                 self.clear_layers()
                 self.layer_preview = LayerPreview(resin.APP / resin.ENGINE_NAME, self.result[0],
-                                                  message["layerToken"], self.post_message)
+                                                  message["layerToken"], self.post_message, model=self.result[1])
                 threading.Thread(target=self.layer_preview.load, daemon=True).start()
             elif cmd in ("scan_cups", "cancel_cups"):
                 if self.layer_preview and self.layer_preview.token == message.get("layerToken"):
@@ -2677,10 +2341,7 @@ class DesktopEditor(PlateEditor, resin.ResinEditor):
                     check_layout([p for p in self.parts if p.print_enabled], BEDS[message["device"]["model"]], frame_parts=self.parts)
                     if cmd == "slice":
                         self.clear_layers()
-                scene = self.scene
                 self.on_message(message)
-                if self.scene is not scene:
-                    self.cancel_cad_preview()
         except Exception as exc:
             if cmd in ("batch_prepare", "slice_all") and getattr(self, "batch_cancel", None) is not None:
                 self.batch_cancel = None

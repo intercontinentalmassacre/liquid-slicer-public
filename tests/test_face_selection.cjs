@@ -3,8 +3,8 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 
 const source=fs.readFileSync(require.resolve('../desktop/viewer.js'),'utf8');
-const {rasterFaceIds,sweptFaceIds,boxedFaceIds,enclosedFaceIds,repairLineRadius,repairBoundaryCorners,pickRepairBoundary}=vm.runInThisContext(
-  '(function(){'+source+'\nreturn {rasterFaceIds,sweptFaceIds,boxedFaceIds,enclosedFaceIds,repairLineRadius,repairBoundaryCorners,pickRepairBoundary};})()');
+const {rasterFaceIds,sweptFaceIds,boxedFaceIds,enclosedFaceIds,repairLineRadius,repairBoundaryCorners,pickRepairBoundary,repairWirePath}=vm.runInThisContext(
+  '(function(){'+source+'\nreturn {rasterFaceIds,sweptFaceIds,boxedFaceIds,enclosedFaceIds,repairLineRadius,repairBoundaryCorners,pickRepairBoundary,repairWirePath};})()');
 
 const patchFaces=new Uint32Array([0,1,2,3,4,5,4,3,6,3,4,7]);
 const boundary=repairBoundaryCorners(patchFaces,{first:1,end:4,vertex:3,vertexCount:5});
@@ -14,6 +14,18 @@ assert.equal(pickRepairBoundary(boundary,patchFaces,patchProjection,45,20,()=>fa
 assert.equal(pickRepairBoundary(boundary,patchFaces,patchProjection,45,20,()=>true),null);
 assert.equal(pickRepairBoundary(boundary,patchFaces,patchProjection,45,35,()=>false),null);
 assert.equal(pickRepairBoundary(boundary,patchFaces,patchProjection,25,5,()=>false),null);
+
+// Repair outlines stay bounded on dense open meshes.
+{
+  const count=300000, many=new Uint32Array(count), denseFaces=new Uint32Array(count*3), densePositions=new Float32Array(count*9);
+  for(let i=0;i<count;i++){
+    many[i]=i*3; denseFaces[i*3]=i*3;denseFaces[i*3+1]=i*3+1;denseFaces[i*3+2]=i*3+2;
+    densePositions[i*9]=(i%1000);densePositions[i*9+1]=(Math.floor(i/1000)%300);
+    densePositions[i*9+3]=densePositions[i*9]+4;densePositions[i*9+4]=densePositions[i*9+1]+2;
+  }
+  const wire=repairWirePath(many,denseFaces,densePositions,1000,300);
+  assert.ok(wire.length<200000);assert.ok((wire.match(/M/g)||[]).length<=2500);
+}
 
 const ids=new Int32Array(60*45).fill(-1),depth=new Float32Array(ids.length).fill(-Infinity);
 const buffer={ids,width:60,height:45,scale:2};

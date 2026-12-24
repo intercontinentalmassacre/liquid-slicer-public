@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "desktop"))
-from build_plate import Part, direction_basis, mesh_history_base, world_vertices
+from build_plate import Part, direction_basis, world_vertices
 from mesh_repair import COATED, describe, preview_repair, repair_plate
 from support_links import checked_links
 
@@ -38,7 +38,7 @@ class MeshRepair(unittest.TestCase):
         vertices = np.array([[x, y, z] for z in (1, 3, 0) for x, y in ((0, 0), (4, 0), (0, 4))], float)
         faces = np.arange(9, dtype='<u4').reshape(3, 3)
         part = Part.load('coated', vertices, faces).mirror(0).transform((12, -48, 70), (120, 80, 150), (13, 9))
-        part = mesh_history_base(replace(part, bottom=8., settings={'wall': 2.}, group=6))
+        part = (replace(part, bottom=8., settings={'wall': 2.}, group=6))
         other = Part.load('other', vertices[:3], faces[:1])
         new_vertices = np.vstack((part.original[[5, 0, 4, 1, 3]], [-2, 1, 1]))
         response = native_response([[1, 3, 5], [2, 0, 4]], [0xffffffff, 1, 0xffffffff],
@@ -61,7 +61,6 @@ class MeshRepair(unittest.TestCase):
         self.assertEqual(edges, [])
         fixed, unchanged = parts
         self.assertIs(unchanged, other)
-        self.assertIsNone(fixed.history)
         for field in ('id', 'group', 'settings', 'angles', 'scale', 'mirrored'):
             self.assertEqual(getattr(fixed, field), getattr(part, field))
         self.assertEqual((report['lost_marks'], report['lost_links'], report['coated_new_faces']), (2, 1, 1))
@@ -79,7 +78,7 @@ class MeshRepair(unittest.TestCase):
         self.assertIn('Утрачено привязок к граням — 2', describe(report, changed, COATED))
 
     def test_coated_no_change_keeps_history_and_marks_and_rejects_bad_indices(self):
-        part = mesh_history_base(Part.load('solid', np.eye(3), np.array([[0, 1, 2]], dtype='<u4')))
+        part = (Part.load('solid', np.eye(3), np.array([[0, 1, 2]], dtype='<u4')))
         points, drains, links = [[0, .2, .3]], [], []
         response = native_response(part.faces, [0], vertices=part.original)
         with patch('mesh_repair.subprocess.run', return_value=response):
@@ -148,7 +147,7 @@ class MeshRepair(unittest.TestCase):
                                    parts[0].xyz, atol=1e-6)
 
     def test_native_geometry_decides_whether_to_replace_a_part(self):
-        part = mesh_history_base(Part.load("history", np.eye(3), np.array([[0, 1, 2]], dtype='<u4')))
+        part = (Part.load("history", np.eye(3), np.array([[0, 1, 2]], dtype='<u4')))
         points, drains, links = [[0, .2, .5]], [], []
         response = native_response(part.faces, [0], flipped=1)
         with patch("mesh_repair.subprocess.run", return_value=response):
@@ -162,7 +161,6 @@ class MeshRepair(unittest.TestCase):
         with patch("mesh_repair.subprocess.run", return_value=response):
             parts, (contacts, _, _), changed, _, _ = repair_plate("codec", [part], {part.id}, points, drains)
         self.assertTrue(changed)
-        self.assertIsNone(parts[0].history)
         self.assertNotEqual(parts[0].instance, part.instance)
         self.assertIs(parts[0].xyz, part.xyz)
         self.assertIs(parts[0].original, part.original)
@@ -244,8 +242,8 @@ class DesktopMeshRepair(unittest.TestCase):
     def test_coated_transaction_aborts_on_second_failure_and_retries_with_undo(self):
         vertices = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=float)
         faces = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2]], dtype='<u4')
-        a = mesh_history_base(Part.load('a', vertices, faces))
-        b = mesh_history_base(replace(a, id='b', name='b', xy=(5., 5.)))
+        a = (Part.load('a', vertices, faces))
+        b = (replace(a, id='b', name='b', xy=(5., 5.)))
         initial = [a, b]
         selection = [a.id, b.id]
         points = [[0, .2, .3], [3, .3, .4]]
@@ -317,8 +315,7 @@ class DesktopMeshRepair(unittest.TestCase):
     def test_selected_healthy_model_and_repaired_placement_survive_undo_redo(self):
         damaged = Part.load("damaged", np.array([[0, 0, 5], [2, 0, 5], [0, 3, 5], [0, 0, 0]], float),
                             np.array([[0, 1, 2], [3, 3, 3]], dtype='<u4'))
-        damaged = mesh_history_base(damaged)
-        healthy = mesh_history_base(replace(damaged, id="copy", name="healthy", xy=(10., 8.), bottom=7.,
+        healthy = (replace(damaged, id="copy", name="healthy", xy=(10., 8.), bottom=7.,
                                             original=damaged.original[:3], faces=damaged.faces[:1]).transform(
                                                 (0, 0, 0), (100, 100, 100), (10., 8.)))
         initial = [damaged, healthy]
@@ -345,7 +342,6 @@ class DesktopMeshRepair(unittest.TestCase):
             self.assertEqual(native.call_count, 2)
             fixed = editor.parts
             self.assertIs(fixed[1], healthy)
-            self.assertIsNone(fixed[0].history)
             np.testing.assert_allclose(world_vertices(fixed[0]), world_vertices(damaged)[:3])
             self.assertEqual(len(editor.undo_stack), 1)
             result = editor.post_message.call_args_list[-2].args[0]

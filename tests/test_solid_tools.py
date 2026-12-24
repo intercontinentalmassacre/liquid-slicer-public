@@ -11,7 +11,7 @@ import trimesh
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "desktop"))
 from build_plate import direction_basis, primitive, world_vertices
-from mesh_boolean import boolean_plate, origin, primitive_boolean, solid
+from mesh_boolean import origin, solid
 from surface_text import text_outline, text_plate
 from support_links import checked_links
 
@@ -43,84 +43,6 @@ def marked_position(parts, mark):
             return np.array([1-u-v, u, v]) @ world_vertices(p)[p.faces[f]]
         f -= len(p.faces)
     raise AssertionError(mark)
-
-
-class BooleanTools(unittest.TestCase):
-    def test_operations_preserve_world_coordinates_and_base_settings(self):
-        base = cube([10,10,10], (7, -3), bottom=4, settings={"brightness": 80})
-        base = base.transform((0, 0, 90), (100, 100, 100), base.xy)
-        other = cube([10,10,10], (12, -3), bottom=4)
-        unchanged = cube([2,2,2], (-20, -20))
-        original = [unchanged, other, base]
-        for operation, volume, min_x, max_x in [("union",1500,2,17),("difference",500,2,7),("intersection",500,7,12)]:
-            with self.subTest(operation=operation):
-                result, selected, _ = boolean_plate(original, [other, base], operation, base.id, [], [])
-                self.assertIs(result[0], unchanged)
-                edited = result[1]
-                self.assertEqual(selected, [base.id])
-                self.assertEqual(edited.settings, base.settings)
-                self.assertEqual(edited.angles, base.angles)
-                self.assertNotEqual(edited.instance, base.instance)
-                xyz = world_vertices(edited)
-                np.testing.assert_allclose(xyz.min(axis=0), [min_x, -8, 4], atol=1e-7)
-                np.testing.assert_allclose(xyz.max(axis=0), [max_x, 2, 14], atol=1e-7)
-                self.assertAlmostEqual(solid(edited, origin(edited)).volume(), volume)
-
-    def test_marks_stay_at_world_points_only_on_surviving_surfaces(self):
-        a, b = cube([10,10,10]), cube([6,6,6], (4,0), bottom=2)
-        vanished = surface_mark(a, [5, .3, 5.5], [1,0,0])
-        alive = surface_mark(a, [-5, .3, 5.5], [-1,0,0])
-        consumed = surface_mark(b, [7, .3, 5.5], [1,0,0], len(a.faces))
-        face = world_vertices(a)[a.faces[alive[0]]]
-        direction = np.array([1., .2, 0])
-        coords = np.linalg.solve(direction_basis(face).T, direction).tolist()
-        branch_source = surface_mark(a, [-5, 1.8, 5.5], [-1,0,0])
-        links = [dict(kind="branch", source=mark, target=alive, targetAt=.5) for mark in (vanished, branch_source)]
-        result, _, (contacts, drains, carried) = boolean_plate([a,b],[a,b],"difference",a.id,
-                                                     [vanished,[*alive,.5],consumed], [[*alive,*coords]], links)
-        self.assertEqual(len(contacts), 1)
-        self.assertEqual(contacts[0][-1], .5)
-        np.testing.assert_allclose(marked_position(result, contacts[0]), [-5,.3,5.5], atol=1e-6)
-        relocated = world_vertices(result[0])[result[0].faces[drains[0][0]]]
-        np.testing.assert_allclose(np.array(drains[0][3:]) @ direction_basis(relocated), direction, atol=1e-6)
-        self.assertEqual(len(carried), 1)
-        self.assertEqual(checked_links(carried, len(result[0].faces), contacts), carried)
-        np.testing.assert_allclose(marked_position(result, carried[0]["source"]), [-5,1.8,5.5], atol=1e-6)
-
-    def test_primitive_boolean_centres_world_bounds_and_transfers_surviving_marks(self):
-        base = cube([10, 10, 10], (8, -4), bottom=5)
-        tool = primitive("cylinder", [4, 4, 12])
-        unchanged = cube([4, 4, 4], (-20, 0))
-        left = surface_mark(base, [3, -4, 9], [-1, 0, 0])
-        right = surface_mark(base, [13, -4, 9], [1, 0, 0])
-        links = [dict(kind="branch", source=left, target=right, targetAt=.5)]
-        result, selection, (points, _, carried_links) = primitive_boolean(
-            [base, unchanged], base, tool, "difference", [left, right], [], links)
-        self.assertEqual(selection, [base.id])
-        self.assertIs(result[1], unchanged)
-        np.testing.assert_allclose(marked_position(result, points[0]), [3, -4, 9], atol=1e-6)
-        np.testing.assert_allclose(marked_position(result, carried_links[0]["target"]), [13, -4, 9], atol=1e-6)
-        edited = result[0]
-        self.assertEqual(edited.bottom, base.bottom)
-        self.assertGreater(solid(edited, origin(edited)).volume(), 870)
-        self.assertLess(solid(edited, origin(edited)).volume(), 880)
-        result, _, _ = primitive_boolean([base], base, tool, "intersection", [], [])
-        np.testing.assert_allclose(world_vertices(result[0]).min(axis=0), [6, -6, 5], atol=1e-6)
-        np.testing.assert_allclose(world_vertices(result[0]).max(axis=0), [10, -2, 15], atol=1e-6)
-
-    def test_tall_primitive_union_stays_above_plate(self):
-        base = cube([10, 10, 4], (3, -2))
-        tool = primitive("cube", [4, 4, 12])
-        result, _, _ = primitive_boolean([base], base, tool, "union", [], [])
-        edited, = result
-        self.assertEqual(edited.bottom, 0.)
-        np.testing.assert_allclose(world_vertices(edited).min(axis=0), [-2, -7, 0], atol=1e-6)
-        np.testing.assert_allclose(world_vertices(edited).max(axis=0), [8, 3, 12], atol=1e-6)
-
-    def test_empty_result_does_not_return_edited_geometry(self):
-        a, b = cube([5,5,5]), cube([5,5,5], (10,0))
-        with self.assertRaisesRegex(ValueError, "не даёт объёмной детали"):
-            boolean_plate([a,b],[a,b],"intersection",a.id,[],[])
 
 
 class SurfaceText(unittest.TestCase):
@@ -255,76 +177,3 @@ class SolidHistory(unittest.TestCase):
             self.assertIs(editor.parts, original)
             editor.edit_plate(dict(selection, cmd="redo_plate"))
             self.assertIs(editor.parts, edited)
-
-    def test_solid_worker_commits_single_undo_redo_step(self):
-        a, b = cube([15,15,10]), cube([8,8,8], (5,0), bottom=2)
-        initial = [a,b]
-        editor = desktop.DesktopEditor.__new__(desktop.DesktopEditor)
-        editor.parts, editor.selected, editor.printer = initial, None, "mars5-ultra"
-        editor.undo_stack, editor.redo_stack = deque(), deque()
-        editor.closed, editor.layer_preview = False, None
-        editor.mask_view = MagicMock()
-        editor.post_message = MagicMock()
-        both = dict(selection=[a.id,b.id],points=[],drains=[])
-        with (patch.object(desktop.GLib, "idle_add", side_effect=lambda func, *args: func(*args)),
-              patch.object(desktop.threading, "Thread", side_effect=lambda target, **_: MagicMock(start=target)),
-              patch.object(desktop.resin, "contact_file", return_value=Path("unused"))):
-            editor.edit_solid(dict(both,cmd="boolean",operation="difference",base=a.id))
-            after = editor.parts
-            self.assertIsNot(after, initial)
-            self.assertEqual(len(editor.undo_stack), 1)
-            editor.edit_plate(dict(cmd="undo_plate",selection=[a.id],points=[],drains=[]))
-            self.assertIs(editor.parts, initial)
-            editor.edit_plate(dict(both,cmd="redo_plate"))
-            self.assertIs(editor.parts, after)
-
-
-    def test_cutter_is_a_separate_nonprinting_part_and_undo_restores_original(self):
-        base = cube([15, 15, 10], (6, -7), bottom=4)
-        other = cube([4, 4, 4], (-14, 0))
-        initial = [base, other]
-        editor = desktop.DesktopEditor.__new__(desktop.DesktopEditor)
-        editor.parts, editor.selected, editor.printer = initial, base.id, "mars5-ultra"
-        editor.undo_stack, editor.redo_stack = deque(), deque()
-        editor.closed, editor.layer_preview = False, None
-        editor.mask_view = MagicMock()
-        editor.post_message = MagicMock()
-        with (patch.object(desktop.GLib, "idle_add", side_effect=lambda func, *args: func(*args)),
-              patch.object(desktop.threading, "Thread", side_effect=lambda target, **_: MagicMock(start=target)),
-              patch.object(desktop.resin, "contact_file", return_value=Path("unused"))):
-            editor.edit_plate(dict(cmd="add_primitive", operation="cutter", selection=[base.id],
-                                   kind="cone", dimensions=[4, 4, 20]))
-            edited = editor.parts
-            cutter = edited[-1]
-            self.assertIs(edited[0], base)
-            self.assertIs(edited[1], other)
-            self.assertEqual(cutter.xy, base.xy)
-            self.assertEqual(cutter.bottom, 0.)
-            self.assertFalse(cutter.print_enabled)
-            self.assertTrue(cutter.cutter)
-            self.assertTrue(editor.post_message.call_args.args[0]["parts"][-1]["cutter"])
-            self.assertEqual(cutter.name, "Вырез · Конус")
-            self.assertEqual(editor.selected, cutter.id)
-            self.assertEqual(len(editor.undo_stack), 1)
-            editor.edit_plate(dict(cmd="undo_plate", selection=[cutter.id]))
-            self.assertIs(editor.parts, initial)
-            self.assertEqual(editor.selected, base.id)
-            editor.edit_plate(dict(cmd="redo_plate", selection=[base.id]))
-            self.assertIs(editor.parts, edited)
-
-    def test_rejected_primitive_operation_does_not_edit_plate(self):
-        base = cube([10, 10, 10])
-        editor = desktop.DesktopEditor.__new__(desktop.DesktopEditor)
-        initial = editor.parts = [base]
-        editor.selected = base.id
-        editor.closed = False
-        editor.undo_stack, editor.redo_stack = deque(), deque()
-        editor.post_message = MagicMock()
-        with (patch.object(desktop.GLib, "idle_add", side_effect=lambda func, *args: func(*args)),
-              patch.object(desktop.threading, "Thread", side_effect=lambda target, **_: MagicMock(start=target))):
-            for selection in ([], [base.id]):
-                editor.edit_plate(dict(cmd="add_primitive", operation="difference", selection=selection,
-                                       kind="cube", dimensions=[20, 20, 20]))
-                self.assertIs(editor.parts, initial)
-                self.assertEqual(len(editor.undo_stack), 0)
-                self.assertTrue(editor.post_message.call_args.args[0]["plateIdle"])

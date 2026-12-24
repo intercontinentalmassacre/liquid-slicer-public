@@ -110,15 +110,6 @@ def orient(vertices, angles, scale):
     return np.ascontiguousarray(xyz, dtype="<f4")
 
 
-@dataclass(frozen=True, eq=False)
-class FeatureHistory:
-    steps: tuple
-    vertices: np.ndarray
-    faces: np.ndarray
-    tip: int
-    source: tuple | None = None
-
-
 @dataclass
 class Part:
     id: str
@@ -139,37 +130,6 @@ class Part:
     hidden: bool = False
     print_enabled: bool = True
     cutter: bool = False
-    history: FeatureHistory | None = field(default=None, repr=False, compare=False)
-
-    def __post_init__(self):
-        # A direct mesh edit replaces these immutable buffers. Its result has
-        # its own topology and must not be regenerated from the old sketches.
-        history = self.history
-        if history and (self.original is not history.vertices or self.faces is not history.faces):
-            self.history = None
-
-    def with_features(self, steps, tip=None, source=None):
-        steps = tuple(steps)
-        tip = len(steps) - 1 if tip is None else tip
-        if type(tip) is not int or not 0 <= tip < len(steps):
-            raise ValueError("Укажите существующую операцию истории.")
-        mesh_step = isinstance(steps[0], dict) and steps[0].get("operation") == "mesh"
-        if mesh_step != (source is not None):
-            raise ValueError("Для исходной сетки нужны её вершины и грани.")
-        if source is not None:
-            if not isinstance(source, (tuple, list)) or len(source) != 2:
-                raise ValueError("Повреждена исходная сетка.")
-            vertices, faces = source
-            if (not isinstance(vertices, np.ndarray) or not isinstance(faces, np.ndarray)
-                    or vertices.ndim != 2 or vertices.shape[1] != 3 or not len(vertices)
-                    or not np.issubdtype(vertices.dtype, np.number) or not np.isrealobj(vertices)
-                    or not np.isfinite(vertices).all()
-                    or faces.ndim != 2 or faces.shape[1] != 3 or not len(faces)
-                    or not np.issubdtype(faces.dtype, np.integer)
-                    or faces.min() < 0 or faces.max() >= len(vertices)):
-                raise ValueError("Повреждена исходная сетка.")
-            source = (vertices, faces)
-        return replace(self, history=FeatureHistory(steps, self.original, self.faces, tip, source))
 
     @classmethod
     def load(cls, name, vertices, faces):
@@ -195,8 +155,6 @@ class Part:
         mirrored[axis] = not mirrored[axis]
         part = replace(self, original=original, faces=self.faces[:, [0, 2, 1]].copy(),
                        mirrored=tuple(mirrored))
-        if self.history:
-            part = part.with_features(self.history.steps, self.history.tip, self.history.source)
         return part.transform(self.angles, self.scale, self.xy)
 
     def place_on_face(self, normal):
@@ -231,21 +189,6 @@ class Part:
         angles = np.degrees(trimesh.transformations.euler_from_matrix(tilt @ rotation))
         return self.transform(angles, self.scale, self.xy)
 
-
-
-def construction_mesh(part):
-    """Return the unmirrored construction-frame mesh without changing its pose."""
-    vertices, faces = part.original, part.faces
-    if any(part.mirrored):
-        vertices = vertices * np.where(part.mirrored, -1., 1.)
-        if sum(part.mirrored) % 2:
-            faces = np.ascontiguousarray(faces[:, [0, 2, 1]])
-    return vertices, faces
-
-
-def mesh_history_base(part):
-    """Record an existing mesh in its unmirrored construction frame."""
-    return part.with_features([{"operation": "mesh"}], 0, construction_mesh(part))
 
 
 def transform_group(parts, translation, angles, scale):
@@ -306,88 +249,6 @@ def selected_members(parts, ids):
     ids = set(ids)
     groups = {p.group for p in parts if p.id in ids and p.group is not None}
     return [p for p in parts if p.id in ids or p.group in groups]
-
-
-def resize_selection(parts, ids, dimensions):
-    """Set the selected world-axis bounds, retaining the XY centre and lowest Z."""
-    if (not isinstance(ids, (list, tuple)) or not ids or any(not isinstance(i, str) for i in ids)
-            or len(set(ids)) != len(ids) or not set(ids) <= {p.id for p in parts}):
-        raise ValueError("Выделение изменилось. Снова выберите модели.")
-    if (not isinstance(dimensions, (list, tuple)) or len(dimensions) != 3
-            or any(type(value) not in (int, float) for value in dimensions)):
-        raise ValueError("Введите три размера в миллиметрах.")
-    try:
-        target = np.asarray(dimensions, dtype=float)
-    except OverflowError as exc:
-        raise ValueError("Введите конечные неотрицательные размеры в миллиметрах.") from exc
-    if not np.isfinite(target).all() or (target < 0).any():
-        raise ValueError("Введите конечные неотрицательные размеры в миллиметрах.")
-    chosen = selected_members(parts, ids)
-    centers = np.array([[*p.xy, p.bottom + p.size[2]/2] for p in chosen])
-    sizes = np.array([p.size for p in chosen])
-    if not np.isfinite(centers).all() or not np.isfinite(sizes).all() or (sizes < 0).any():
-        raise ValueError("Некорректные размеры или положение модели.")
-    low, high = _selection_bounds(centers, sizes)
-    span = high-low
-    if not np.isfinite(span).all():
-        raise ValueError("Некорректные размеры или положение модели.")
-    # A right-angle rotation may leave an infinitesimal span on a flat axis.
-    flat = span <= 8*np.spacing(max(1., span.max()))
-    if np.any(flat != (target == 0)):
-        raise ValueError("Нулевой размер допустим только по уже плоской оси выделения.")
-    # Plate coordinates are stored as float32. Suppress round-off-only history entries.
-    if np.allclose(target, span, rtol=2e-7, atol=1e-8):
-        return parts
-    with np.errstate(over="ignore", invalid="ignore"):
-        factors = np.divide(target, span, out=np.ones(3), where=~flat)
-        moved = _transform_selection(chosen, np.zeros(2), np.zeros(3), factors)
-    if any(not np.isfinite(p.xyz).all() for p in moved):
-        raise ValueError("Получены недопустимые координаты модели.")
-    changed = {p.id: p for p in moved}
-    return [changed.get(p.id, p) for p in parts]
-
-
-def position_hole(parts, ids, command):
-    """Move only a cutter's XY centre using fixed references on a model on this plate."""
-    by_id = {p.id: p for p in parts}
-    cutter_id, base_id = command.get("cutter"), command.get("base")
-    if not isinstance(cutter_id, str) or not isinstance(base_id, str):
-        raise ValueError("Выберите заготовку отверстия и модель-основу.")
-    cutter, base = by_id.get(cutter_id), by_id.get(base_id)
-    if cutter is None or base is None or not cutter.cutter or base.cutter:
-        raise ValueError("Выберите заготовку отверстия и модель-основу на текущем столе.")
-    if (not isinstance(ids, (list, tuple)) or any(not isinstance(i, str) for i in ids)
-            or len(ids) != len(set(ids)) or set(ids) not in ({cutter_id}, {cutter_id, base_id})):
-        raise ValueError("Выберите заготовку отверстия отдельно или вместе с моделью-основой.")
-    offsets = command.get("offsets")
-    message = "Введите два конечных неотрицательных отступа в миллиметрах."
-    if (not isinstance(offsets, (list, tuple)) or len(offsets) != 2 or
-            any(type(value) not in (int, float) for value in offsets)):
-        raise ValueError(message)
-    try:
-        offsets = np.asarray(offsets, dtype=float)
-    except OverflowError as exc:
-        raise ValueError(message) from exc
-    if not np.isfinite(offsets).all() or (offsets < 0).any():
-        raise ValueError(message)
-    if "refs" in command:
-        if "sides" in command:
-            raise ValueError("Выберите один способ отсчёта отступов.")
-        from hole_edges import center_from_edges
-        xy = center_from_edges(base, cutter, command["refs"], offsets)
-    else:
-        sides = command.get("sides")
-        if (not isinstance(sides, (list, tuple)) or len(sides) != 2 or
-                any(side not in ("min", "max") for side in sides)):
-            raise ValueError("Выберите границу отсчёта по каждой оси.")
-        half = np.asarray(base.size[:2])/2
-        inward = np.where(np.asarray(sides) == "min", 1., -1.)
-        xy = np.asarray(base.xy) + inward * (offsets-half)
-    if not np.isfinite(xy).all() or (np.abs(xy) > np.finfo(np.float32).max/2).any():
-        raise ValueError("Отступы дают недопустимое положение заготовки.")
-    if np.allclose(xy, cutter.xy, rtol=0., atol=1e-8):
-        return parts
-    return [replace(p, xy=tuple(xy)) if p.id == cutter_id else p for p in parts]
 
 
 def placement_tool(parts, ids, command, bed, direction=None):
@@ -1088,12 +949,3 @@ def primitive(kind, dimensions, *, cancel=None):
         raise ValueError("Выберите куб, цилиндр, сферу или конус.")
     vertices, faces = primitive_mesh(kind, dimensions, cancel=cancel)
     return Part.load(names[kind], vertices, faces)
-
-
-def place_primitive(part, base, *, cutter=False):
-    """Align to the base's world bounds, keeping the primitive above the bed."""
-    bottom = max(0., base.bottom + (base.size[2] - part.size[2])/2)
-    if cutter:
-        return replace(part, name=f"Вырез · {part.name}", xy=base.xy, bottom=bottom,
-                       print_enabled=False, cutter=True)
-    return replace(part, xy=base.xy, bottom=bottom)

@@ -374,7 +374,11 @@ MACHINES = json.loads(Path(__file__).with_name("printers.json").read_text(encodi
 # The chooser and the active printer inspector display the same codec variant.
 for machine in MACHINES.values():
     extension = machine.get("format", "ctb")
-    if extension == "ctb":
+    machine["needs_ctb_key"] = bool(machine.get("dual_format") or
+                                    (extension == "ctb" and not machine.get("ctb_version")))
+    if machine.get("dual_format"):
+        machine["format_label"] = "GOO / CTB v4"
+    elif extension == "ctb":
         version = machine.get("ctb_version")
         machine["format_label"] = f"CTB v{version}" if version else "Encrypted CTB v4"
     else:
@@ -410,6 +414,16 @@ def read_profiles():
 XY_COMPENSATION = ("outer_compensation", "hole_compensation", "bottom_outer_compensation", "bottom_hole_compensation")
 
 
+def output_format(model, requested=None):
+    machine = MACHINES[model]
+    default = machine.get("format", "ctb")
+    if requested is None or requested == default:
+        return default
+    if machine.get("dual_format") and requested == "ctb":
+        return requested
+    raise ValueError("Этот принтер не поддерживает выбранный формат.")
+
+
 def checked_profile(kind, data):
     name = data["name"].strip()
     if (not 1 <= len(name) <= 80 or not name.isprintable() or chr(92) in name or
@@ -418,6 +432,9 @@ def checked_profile(kind, data):
     result = {"name": name}
     if kind == "printers":
         result["model"] = data["model"]
+        fmt = output_format(data["model"], data.get("outputFormat"))
+        if MACHINES[data["model"]].get("dual_format"):
+            result["outputFormat"] = fmt
         result["ip"] = str(IPv4Address(data["ip"])) if data["ip"] else ""
         if data.get("screenGain") is not None:
             result["screenGain"] = checked_screen_gain(data["screenGain"])
@@ -505,10 +522,58 @@ def check_cancelled(cancel):
         raise JobCancelled("Подготовка партии отменена.")
 
 
+CTB_KEY_ENV = "LIQUID_SLICER_CTB_KEY_FILE"
+
+
+def ctb_key_path(model):
+    # Local-only references: never put paths or key bytes in projects or profiles.
+    if not MACHINES.get(model, {}).get("needs_ctb_key"):
+        return None
+    try:
+        value = json.loads((STATE / "ctb-keys" / (model + ".json")).read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError, OSError):
+        return None
+    return value if isinstance(value, str) and value else None
+
+
+def valid_key_file(path):
+    try:
+        return bool(path and Path(path).is_file() and Path(path).stat().st_size == 32 and os.access(path, os.R_OK))
+    except (OSError, ValueError):
+        return False
+
+
+def set_ctb_key(model, path):
+    if not MACHINES.get(model, {}).get("needs_ctb_key"):
+        raise ValueError("Для этого принтера ключ CTB не требуется.")
+    directory = STATE / "ctb-keys"
+    ref = directory / (model + ".json")
+    if path is None:
+        ref.unlink(missing_ok=True)
+        return
+    if not valid_key_file(path):
+        raise ValueError("Выберите доступный двоичный файл ключа CTB размером ровно 32 байта.")
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    atomic_json(ref, str(Path(path).absolute()))
+
+
+def ctb_key_status(model):
+    saved = ctb_key_path(model)
+    path = saved or os.environ.get(CTB_KEY_ENV)
+    return dict(model=model, saved=bool(saved), available=valid_key_file(path), configured=bool(path))
+
+
+def engine_env(model):
+    # Each worker receives its own model's path, including parallel queue jobs.
+    path = ctb_key_path(model)
+    return {**os.environ, CTB_KEY_ENV: path} if path else None
+
+
 def run_job(args, report, *, cancel=None):
     check_cancelled(cancel)
     command = [APP / ENGINE_NAME, *map(str, args)]
-    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    model = command[command.index("--printer") + 1] if "--printer" in command else None
+    with subprocess.Popen(command, env=engine_env(model), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, errors="replace") as proc:
         finished = threading.Event()
 
@@ -716,7 +781,7 @@ class ResinEditor:
             row.pop("cavityBlockFrame", None)
             assigned = row.pop("doseProfile", None)
             if assigned and cmd == "slice":
-                if MACHINES[device["model"]].get("format", "ctb") not in ("ctb", "gktwo.ctb"):
+                if output_format(device["model"], device.get("outputFormat")) not in ("ctb", "gktwo.ctb"):
                     raise ValueError("Профили дозы моделей доступны для CTB-принтеров.")
                 row["dose"] = assigned
             native_parts.append(row)
@@ -787,7 +852,7 @@ class ResinEditor:
                 if link["kind"] == "branch"
             ]
         stem = re.sub(r"[^\w-]+", "-", name).strip("-")[:48] or "Model"
-        extension = MACHINES[printer].get("format", "ctb")
+        extension = output_format(printer, device.get("outputFormat"))
         output = OUTPUT / f"{stem}_{datetime.now():%Y%m%d_%H%M%S}_{uuid4().hex[:6]}.{extension}"
         offset_x, offset_y = offset
         if export is not None:

@@ -56,7 +56,7 @@ def choose_island_cleanup(editor, message):
                     if report["changed_layers"] else "Островов без опоры не найдено.")
             editor.post_message({"islandRemoval": "done", "text": f"{text} Копия сохранена: {path}"})
             if editor.layer_preview is preview:
-                edited = LayerPreview(preview.codec, path, uuid4().hex, editor.post_message, external=True)
+                edited = LayerPreview(preview.codec, path, uuid4().hex, editor.post_message, external=True, model=preview.model)
                 editor.clear_layers()
                 editor.layer_preview = edited
                 editor.external_preview_active = True

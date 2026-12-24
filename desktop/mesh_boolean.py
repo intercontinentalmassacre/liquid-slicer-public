@@ -5,13 +5,9 @@ from uuid import uuid4
 import numpy as np
 import trimesh
 
-from build_plate import place_primitive, ranges, world_vertices
-from solid_engine import boolean_mesh
+from build_plate import ranges, world_vertices
 from surface_transfer import SurfaceTransfer, triangles
 from support_links import anchor_key, map_links
-
-
-OPERATIONS = ("union", "difference", "intersection")
 
 
 def origin(part):
@@ -92,22 +88,3 @@ def replace_mesh(parts, base, frame, mesh, consumed, points, drains, links, *, c
     result = [edited if p.id == base.id else p for p in parts if p.id == base.id or p.id not in consumed]
     marks = transfer_marks(parts, result, edited, consumed, points, drains, links)
     return result, [edited.id], marks
-
-
-def boolean_plate(parts, selection, operation, base_id, points, drains, links=(), *, cancel=None):
-    ids = {p.id for p in selection}
-    if len(ids) < 2 or operation not in OPERATIONS or base_id not in ids:
-        raise ValueError("Выберите хотя бы две модели, операцию и основную модель.")
-    base = next(p for p in selection if p.id == base_id)
-    ordered = [base, *(p for p in selection if p.id != base_id)]
-    frame = origin(base)
-    mesh = boolean_mesh(operation, ((p.xyz + (origin(p) - frame), p.faces) for p in ordered), cancel=cancel)
-    return replace_mesh(parts, base, frame, mesh, ids, points, drains, links, consume_group=True)
-
-
-def primitive_boolean(parts, base, primitive, operation, points, drains, links=(), *, cancel=None):
-    frame = origin(base)
-    placed = place_primitive(primitive, base)
-    meshes = ((p.xyz + (origin(p) - frame), p.faces) for p in (base, placed))
-    mesh = boolean_mesh(operation, meshes, cancel=cancel)
-    return replace_mesh(parts, base, frame, mesh, {base.id}, points, drains, links)

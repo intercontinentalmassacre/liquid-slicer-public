@@ -34,41 +34,8 @@ class PlateEditorObjects(unittest.TestCase):
         editor.model = editor.scene = editor.result = editor.support_mesh = None
         return editor
 
-    def test_edit_edge_set_rejects_released_or_unrelated_input(self):
-        part = primitive("cube", [8, 10, 12])
-        editor = self.editor(part)
-        editor.scene = ("scene",)
-        editor.edge_input_key = ("scene", part.id, 1, 5)
-        editor.edge_input_mesh = (part.original, part.faces)
-        message = dict(cmd="edit_edge_feature", part=part.id, index=1, token="scene", inputRequest=4,
-                       size=1, picks=[{"face": 0, "edge": 0}], selection=[part.id])
-        editor.edit_solid(message)
-        self.assertTrue(editor.post_message.call_args.args[0]["plateIdle"])
-        editor.release_edge_input()
-        editor.edit_solid(dict(message, inputRequest=5))
-        self.assertEqual(editor.post_message.call_count, 2)
-        self.assertIs(editor.parts[0], part)
-        self.assertFalse(editor.undo_stack)
-
-    def test_mesh_history_source_survives_mirror_undo_and_redo(self):
-        from build_plate import mesh_history_base
-        part = mesh_history_base(primitive("cube", [3, 4, 5]))
-        editor = self.editor(part)
-        message = dict(cmd="mirror", selection=[part.id], points=[], drains=[], supportLinks=[], axis=1)
-        with patch.object(desktop.resin, "contact_file", return_value=Path("neutral")):
-            editor.edit_plate(message)
-            mirrored = editor.parts[0]
-            self.assertIs(mirrored.history.source[0], part.history.source[0])
-            self.assertIs(mirrored.history.source[1], part.history.source[1])
-            editor.edit_plate(dict(message, cmd="undo_plate"))
-            self.assertIs(editor.parts[0], part)
-            editor.edit_plate(dict(message, cmd="redo_plate"))
-            self.assertIs(editor.parts[0], mirrored)
-            self.assertEqual(editor.parts[0].history.steps[0]["operation"], "mesh")
-
     def test_reset_scale_preserves_placement_and_marks_for_group_in_one_undo_step(self):
-        from build_plate import mesh_history_base
-        part = mesh_history_base(primitive("cone", [5, 8, 11]).mirror(2)
+        part = (primitive("cone", [5, 8, 11]).mirror(2)
                                  .transform((15, 20, 33), (110, 125, 95), (6, -7)))
         part = replace(part, bottom=4., group=1)
         member = primitive("cube", [3, 5, 7]).transform((0, 0, 60), (50, 80, 110), (18, 12))
@@ -94,7 +61,6 @@ class PlateEditorObjects(unittest.TestCase):
                     self.assertEqual(getattr(after, key), getattr(before, key))
                 self.assertIs(after.original, before.original)
                 self.assertIs(after.faces, before.faces)
-                self.assertIs(after.history, before.history)
                 np.testing.assert_array_equal(after.xyz, orient(before.original, before.angles, after.scale))
             self.assertIs(reset[2], other)
             editor.edit_plate(dict(message, cmd="undo_plate"))
@@ -118,8 +84,7 @@ class PlateEditorObjects(unittest.TestCase):
         self.assertEqual(list(editor.redo_stack), [redo])
 
     def test_keep_original_mirrors_copy_and_its_marks_in_one_undo_step(self):
-        from build_plate import mesh_history_base
-        part = mesh_history_base(primitive("cone", [5, 8, 11]).mirror(2)
+        part = (primitive("cone", [5, 8, 11]).mirror(2)
                                  .transform((15, 20, 33), (110, 125, 95), (6, -7)))
         part = replace(part, bottom=4.)
         other = replace(primitive("cube", [9, 8, 7]), xy=(-25, 0), bottom=2.)
@@ -142,7 +107,6 @@ class PlateEditorObjects(unittest.TestCase):
         self.assertEqual(copy.mirrored, (False, True, True))
         np.testing.assert_array_equal(copy.original, part.original * [1, -1, 1])
         np.testing.assert_array_equal(copy.faces, part.faces[:, [0, 2, 1]])
-        self.assertIs(copy.history.source[0], part.history.source[0])
         for existing in parts:
             self.assertTrue(any(2 * abs(copy.xy[k]-existing.xy[k]) >= copy.size[k]+existing.size[k]-.0001
                                 for k in (0, 1)))
@@ -185,122 +149,6 @@ class PlateEditorObjects(unittest.TestCase):
         self.assertEqual(editor.selected, part.id)
         self.assertFalse(editor.undo_stack)
         self.assertEqual(list(editor.redo_stack), [redo])
-
-    def test_feature_tip_commits_one_undo_and_redo(self):
-        from cad_features import build_features
-        from tests.test_cad_features import feature
-        steps = [feature(), feature(operation="union", u=8, width=10)]
-        vertices, faces = build_features(steps)
-        part = Part.load("Деталь", vertices, faces).with_features(steps)
-        editor = self.editor(part)
-        editor.closed = False
-        editor.scene = ("token",)
-        message = dict(cmd="set_feature_tip", token="token", selection=[part.id], part=part.id,
-                       tip=0, points=[], drains=[], supportLinks=[])
-        with (patch.object(desktop.GLib, "idle_add", side_effect=lambda fn, *args: fn(*args)),
-              patch.object(desktop.threading, "Thread", side_effect=lambda target, **_: MagicMock(start=target)),
-              patch.object(desktop.resin, "contact_file", return_value=Path("neutral"))):
-            editor.edit_solid(message)
-            self.assertEqual(editor.parts[0].history.tip, 0)
-            self.assertEqual(len(editor.undo_stack), 1)
-            response = editor.post_message.call_args.args[0]
-            self.assertEqual(response["parts"][0]["featureTip"], 0)
-            self.assertEqual(len(response["parts"][0]["cadOrigin"]), 3)
-            editor.edit_plate(dict(message, cmd="undo_plate"))
-            self.assertEqual(editor.parts[0].history.tip, 1)
-            editor.edit_plate(dict(message, cmd="redo_plate"))
-            self.assertEqual(editor.parts[0].history.tip, 0)
-
-    def test_remove_feature_worker_is_undoable(self):
-        from cad_features import build_features
-        from tests.test_cad_features import feature
-        steps = [feature(), feature(operation="union", u=8, width=10),
-                 feature(operation="difference", u=2, width=2, height=2, offset=-1, depth=8)]
-        vertices, faces = build_features(steps)
-        part = Part.load("Деталь", vertices, faces).with_features(steps)
-        editor = self.editor(part)
-        editor.closed = False
-        editor.scene = ("token",)
-        message = dict(cmd="remove_feature", token="token", selection=[part.id], part=part.id,
-                       index=1, points=[], drains=[], supportLinks=[])
-        with (patch.object(desktop.GLib, "idle_add", side_effect=lambda fn, *args: fn(*args)),
-              patch.object(desktop.threading, "Thread", side_effect=lambda target, **_: MagicMock(start=target)),
-              patch.object(desktop.resin, "contact_file", return_value=Path("neutral"))):
-            editor.edit_solid(message)
-            self.assertEqual(len(editor.parts[0].history.steps),2)
-            self.assertEqual(editor.parts[0].history.steps[1]["operation"],"difference")
-            self.assertEqual(len(editor.undo_stack),1)
-            editor.edit_plate(dict(message,cmd="undo_plate"))
-            self.assertEqual(len(editor.parts[0].history.steps),3)
-            editor.edit_plate(dict(message,cmd="redo_plate"))
-            self.assertEqual(len(editor.parts[0].history.steps),2)
-
-    def test_remove_feature_failed_rebuild_does_not_commit(self):
-        from cad_features import build_features
-        from tests.test_cad_features import feature
-        steps = [feature(width=10), feature(operation="union",u=9,width=10),
-                 feature(operation="intersection",u=9,width=4,height=4)]
-        vertices,faces=build_features(steps)
-        part=Part.load("Деталь",vertices,faces).with_features(steps)
-        editor=self.editor(part)
-        editor.closed=False
-        editor.scene=("token",)
-        message=dict(cmd="remove_feature",token="token",selection=[part.id],part=part.id,
-                     index=1,points=[],drains=[],supportLinks=[])
-        with (patch.object(desktop.GLib,"idle_add",side_effect=lambda fn,*args:fn(*args)),
-              patch.object(desktop.threading,"Thread",side_effect=lambda target,**_:MagicMock(start=target))):
-            editor.edit_solid(message)
-        self.assertIs(editor.parts[0],part)
-        self.assertFalse(editor.undo_stack)
-        self.assertTrue(editor.post_message.call_args.args[0]["plateIdle"])
-
-    def test_exact_sizes_preserve_history_and_round_trip_rotated_cutter_instance(self):
-        seed = primitive("cone", [4., 6., 8.])
-        cutter = replace(seed.mirror(1).transform((19, 34, 20), (80, 120, 95), (6, -7)),
-                         bottom=2., hidden=True, cutter=True, print_enabled=False)
-        sibling = replace(seed, id="sibling", xy=(20, 12))
-        editor = self.editor(cutter)
-        editor.closed = False
-        initial = editor.parts = [cutter, sibling]
-        contacts = [[0, .2, .4], [2, .2, .3]]
-        drains = [[4, .3, .2, -.2, .3, .5]]
-        links = [dict(kind="brace", source=contacts[0], target=contacts[1], sourceAt=.5, targetAt=.55)]
-        message = dict(cmd="size_selection", selection=[cutter.id], points=contacts, drains=drains, supportLinks=links)
-        with (patch.object(desktop.GLib, "idle_add", side_effect=lambda fn, *args: fn(*args)),
-              patch.object(desktop.threading, "Thread", side_effect=lambda target, **_: MagicMock(start=target)),
-              patch.object(desktop.resin, "contact_file", return_value=Path("neutral"))):
-            editor.edit_plate(dict(message, dimensions=[12., 9., 7.]))
-            edited = editor.parts
-            resized = edited[0]
-            self.assertIs(edited[1], sibling)
-            self.assertEqual((resized.xy, resized.bottom, resized.mirrored), (cutter.xy, cutter.bottom, cutter.mirrored))
-            self.assertEqual(resized.instance, sibling.instance)
-            np.testing.assert_allclose(resized.size, [12., 9., 7.], atol=2e-6)
-            self.assertEqual(len(editor.undo_stack), 1)
-            response = editor.post_message.call_args.args[0]
-            self.assertEqual(response["carryPoints"], contacts)
-            self.assertEqual(response["carryDrains"], drains)
-            self.assertEqual(response["carrySupportLinks"], links)
-            editor.edit_plate(dict(message, dimensions=[12., 9., 7.]))
-            editor.edit_plate(dict(message, selection=["stale"], dimensions=[15., 9., 7.]))
-            self.assertIs(editor.parts, edited)
-            self.assertEqual(len(editor.undo_stack), 1)
-            editor.edit_plate(dict(message, cmd="undo_plate"))
-            self.assertIs(editor.parts, initial)
-            editor.edit_plate(dict(message, cmd="redo_plate"))
-            self.assertIs(editor.parts, edited)
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "size.liquid"
-            settings = dict(printer=desktop.resin.DEFAULTS["printers"][0], prints={"name": "Печать"},
-                            resins={"name": "Смола"})
-            desktop.project_file.save(path, edited, dict(message, settings=settings))
-            loaded, _, marks = desktop.project_file.load(path)
-        self.assertTrue(loaded[0].hidden and loaded[0].cutter)
-        self.assertFalse(loaded[0].print_enabled)
-        self.assertEqual(loaded[0].instance, loaded[1].instance)
-        np.testing.assert_array_equal(loaded[0].faces, cutter.faces)
-        np.testing.assert_allclose(world_vertices(loaded[0]), world_vertices(resized), atol=3e-6)
-        self.assertEqual(marks, (contacts, drains, links))
 
     def test_instances_and_split_undo_redo_restore_selection_and_marks(self):
         left = trimesh.creation.box(extents=(3, 4, 5))

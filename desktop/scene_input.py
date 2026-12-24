@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from itertools import product
 import json
 import math
-import time
 
 from gi.repository import Gdk, GLib, Graphene, Gsk, Gtk, Pango
 
@@ -61,15 +60,6 @@ class SceneInput(Gtk.Widget):
         self.frame = None
         self.shapes = []
         self.labels = []
-        self.dimension_labels = []
-        self.dimension_edits = []
-        self.dimension_session = 0
-        self.dimension_active = None
-        self.dimension_click = None
-        self.dimension_popover = None
-        self.dimension_entry = None
-        self.dimension_error = None
-        self.dimension_updating = False
         self.hits = []
         self.directions = {}
         self.hover = self.cube_focus = ""
@@ -131,7 +121,6 @@ class SceneInput(Gtk.Widget):
 
     def unwatch_window(self, *_):
         self.cancel()
-        self.close_dimension(send=True)
         if self.active_signal is not None:
             self.get_root().disconnect(self.active_signal)
             self.active_signal = None
@@ -153,16 +142,13 @@ class SceneInput(Gtk.Widget):
             previous_contact in CONTACT_CONTOURS and self.frame.get("contactEpoch") != (frame or {}).get("contactEpoch")
         ):
             self.cancel()
-        if self.sequence and "dimension" not in self.sequence and (
+        if self.sequence and (
             not frame or any(self.sequence[k] != frame[k] for k in ("token", "tool")) or
             self.sequence.get("repair") and self.sequence["repair"] != repair
         ):
             self.cancel()
         editing_changed = any(bool((self.frame or {}).get(key)) != bool((frame or {}).get(key))
-                              for key in ("sketchEditing", "trianglePicking", "contactBatch"))
-        if self.dimension_active and (not frame or not frame.get("sketchEditing") or
-                                      (self.frame or {}).get("token") != frame.get("token")):
-            self.close_dimension(send=True)
+                              for key in ("trianglePicking", "contactBatch"))
         self.frame = frame
         if self.repair_kind() not in REPAIR_CONTOURS:
             self.repair_focus = False
@@ -171,16 +157,11 @@ class SceneInput(Gtk.Widget):
         self.set_visible(bool(frame))
         if not frame:
             self.section = None
-            if self.sequence and "dimension" in self.sequence:
-                self.sequence = None
-            self.dimension_click = None
             return
         if not any(item["kind"]=="plane" for item in frame["shapes"]):
             self.section = None
         self.shapes.clear()
         self.labels.clear()
-        self.dimension_labels.clear()
-        self.dimension_edits.clear()
         self.hits.clear()
         for group in frame.get("paths", ()):
             path = Gsk.Path.parse(group["path"])
@@ -193,8 +174,6 @@ class SceneInput(Gtk.Widget):
                 self.shapes.append(Shape(path, color, width))
         if frame.get("measure"):
             self.add_measurement(frame["measure"])
-        if frame.get("dimensions"):
-            self.add_dimensions(frame["dimensions"])
         for item in frame["shapes"]:
             self.add_handle(item)
         for x, y, name in frame.get("plateLabels", ()):
@@ -243,53 +222,6 @@ class SceneInput(Gtk.Widget):
             marker = Gsk.PathBuilder.new()
             marker.add_circle(Graphene.Point().init(x, y), 4)
             self.add_path(marker, dark, 2, fill=light)
-
-    def add_dimensions(self, dimensions):
-        for item in dimensions:
-            if "lines" in item:
-                color = self.foreground
-                halo = "#222428" if self.frame["dark"] else "#ffffff"
-                lines = Gsk.PathBuilder.new()
-                for start, end in item["lines"]:
-                    lines.move_to(*start)
-                    lines.line_to(*end)
-                path = lines.to_path()
-                if not path.is_empty():
-                    self.shapes.extend((Shape(path, halo, 3), Shape(path, color, 1)))
-                for triangle in item.get("arrows", ()):
-                    if len(triangle) == 3:
-                        self.polygon(triangle, halo, 1.25, closed=True)
-                        self.polygon(triangle, color, 0, closed=True, fill=color)
-                self.dimension_labels.append((*item["label"], item["text"], item.get("angle", 0), color))
-                if item.get("edit") and self.frame.get("sketchEditing"):
-                    layout = self.create_pango_layout(item["text"])
-                    font = layout.get_context().get_font_description().copy()
-                    font.set_absolute_size(12 * Pango.SCALE)
-                    layout.set_font_description(font)
-                    width, height = layout.get_pixel_size()
-                    self.dimension_edits.append((item["label"], item.get("angle", 0), width, height, item["edit"],
-                                                 item.get("hitLines", ())))
-                continue
-            start, end, tick = item["start"], item["end"], item["tick"]
-            extensions = Gsk.PathBuilder.new()
-            for origin, target in item.get("extensions", ()):
-                extensions.move_to(*origin)
-                extensions.line_to(*target)
-            path = extensions.to_path()
-            if not path.is_empty():
-                self.shapes.extend((Shape(path, "rgba(23,52,78,0.65)", 3),
-                                    Shape(path, "rgba(217,243,255,0.7)", 1)))
-            lines = Gsk.PathBuilder.new()
-            lines.move_to(*start)
-            lines.line_to(*end)
-            for x, y in (start, end):
-                lines.move_to(x-tick[0], y-tick[1])
-                lines.line_to(x+tick[0], y+tick[1])
-            path = lines.to_path()
-            self.shapes.extend((Shape(path, "#17344e", 5), Shape(path, "#d9f3ff", 2)))
-            x, y = item["label"]
-            # The normal label renderer outlines text for the active theme.
-            self.label(x, y, item["text"], self.foreground, 12)
 
     def add_ruler(self, ruler):
         # Anchor to the cube's actual bounds, including its narrow-window layout.
@@ -499,22 +431,6 @@ class SceneInput(Gtk.Widget):
             snapshot.append_stroke(builder.to_path(),Gsk.Stroke.new(2),rgba("#222428" if self.frame["dark"] else "#ffffff",.85))
             snapshot.append_layout(layout,rgba(color))
             snapshot.restore()
-        for x, y, text, angle, color in self.dimension_labels:
-            layout = self.create_pango_layout(text)
-            font = layout.get_context().get_font_description().copy()
-            font.set_absolute_size(12 * Pango.SCALE)
-            layout.set_font_description(font)
-            lw, lh = layout.get_pixel_size()
-            snapshot.save()
-            snapshot.translate(Graphene.Point().init(x, y))
-            snapshot.rotate(math.degrees(angle))
-            snapshot.translate(Graphene.Point().init(-lw / 2, -lh / 2))
-            builder = Gsk.PathBuilder.new()
-            builder.add_layout(layout)
-            snapshot.append_stroke(builder.to_path(), Gsk.Stroke.new(2),
-                                   rgba("#222428" if self.frame["dark"] else "#ffffff", .85))
-            snapshot.append_layout(layout, rgba(color))
-            snapshot.restore()
         self.draw_repair_outline(snapshot)
         self.draw_contact_outline(snapshot)
         snapshot.pop()
@@ -641,145 +557,35 @@ class SceneInput(Gtk.Widget):
         snapshot.append_stroke(path, Gsk.Stroke.new(1.5), rgba(color))
 
     def idle_cursor(self):
-        picking = self.frame and any(self.frame.get(key) for key in ("sketchEditing", "faceSelection", "trianglePicking", "contactBatch"))
+        picking = self.frame and any(self.frame.get(key) for key in ("faceSelection", "trianglePicking", "contactBatch"))
         return "crosshair" if picking else "grab"
 
     def set_hover(self, hit):
         if self.hover==hit:
             return
         self.hover = hit
-        self.set_cursor_from_name("text" if hit == "dimension" else "pointer" if hit.startswith(("cube","face")) else self.idle_cursor())
-        self.set_tooltip_text("Дважды щёлкните, чтобы изменить размер" if hit == "dimension" else
-                              self.directions[hit][1] if hit in self.directions else None)
+        self.set_cursor_from_name("pointer" if hit.startswith(("cube","face")) else self.idle_cursor())
+        self.set_tooltip_text(self.directions[hit][1] if hit in self.directions else None)
         self.queue_draw()
 
     def point(self, _, x, y):
         self.pointer = (x,y)
         if self.frame and not self.sequence:
             px, py = self.local(x, y)
-            hit = "dimension" if self.dimension_hit(px, py) is not None else self.hit_at(px, py)
+            hit = self.hit_at(px, py)
             self.set_hover(hit)
             if self.frame.get("faceSelection") or self.contact_polygon_start:
                 self.queue_draw()
-            if self.frame.get("sketchGuide") or self.frame.get("edgePicking"):
-                phase = "sketch-hover" if self.frame.get("sketchGuide") else "edge-hover"
-                self.pending_motion = dict(phase=phase, x=None if hit else px, y=py, token=self.frame["token"])
-                if self.motion_tick is None:
-                    self.motion_tick = self.add_tick_callback(self.flush_motion)
 
     def leave(self, *_):
         self.pointer = None
         self.set_hover("")
         if self.frame and (self.frame.get("faceSelection") or self.contact_polygon_start):
             self.queue_draw()
-        if self.frame and (self.frame.get("sketchGuide") or self.frame.get("edgePicking")) and not self.sequence:
-            phase = "sketch-hover" if self.frame.get("sketchGuide") else "edge-hover"
-            self.drop_motion()
-            self.send(dict(phase=phase, x=None, y=None, token=self.frame["token"]))
 
     def send(self, packet):
         self.view.evaluate_javascript("window.prepareSceneInput?.("+json.dumps(packet)+")",
                                       -1,None,None,None,None,None)
-
-    def dimension_hit(self, x, y):
-        frame = self.frame or {}
-        if frame.get("sketchAnglePicking") or frame.get("sketchDistancePicking"):
-            return None
-        for (cx, cy), angle, width, height, target, segments in reversed(self.dimension_edits):
-            dx, dy = x - cx, y - cy
-            along = dx * math.cos(angle) + dy * math.sin(angle)
-            across = -dx * math.sin(angle) + dy * math.cos(angle)
-            if abs(along) <= width / 2 + 3 and abs(across) <= height / 2 + 3:
-                return target
-            for a, b in segments:
-                ux, uy = b[0] - a[0], b[1] - a[1]
-                length = ux * ux + uy * uy
-                t = max(0, min(1, ((x-a[0])*ux + (y-a[1])*uy) / (length or 1)))
-                if math.hypot(x-a[0]-t*ux, y-a[1]-t*uy) <= 5:
-                    return target
-        return None
-
-    def dimension_action(self, action, **data):
-        self.view.evaluate_javascript("window.sketchDimensionInteraction?.(" +
-                                      json.dumps(dict(action=action, **data), ensure_ascii=False) + ")",
-                                      -1, None, None, None, None, None)
-
-    def close_dimension(self, send=False):
-        active, self.dimension_active = self.dimension_active, None
-        if send and active:
-            self.dimension_action("cancel", session=active["session"])
-        if self.dimension_popover:
-            popover, self.dimension_popover = self.dimension_popover, None
-            popover.popdown()
-            popover.unparent()
-        self.dimension_entry = self.dimension_error = None
-
-    def dimension_field(self, message):
-        active = self.dimension_active
-        if not active or message.get("session") != active["session"]:
-            return
-        if message.get("close"):
-            self.close_dimension()
-            return
-        if not self.dimension_popover:
-            if "value" not in message:
-                if message.get("error"):
-                    self.close_dimension()
-                return
-            popover = Gtk.Popover(autohide=True)
-            popover.set_parent(self)
-            x, y = active["point"]
-            w, h = self.frame["page"]
-            left, top, _, _ = self.frame["rect"]
-            rect = Gdk.Rectangle()
-            rect.x = round((x + left) * self.get_width() / w)
-            rect.y = round((y + top) * self.get_height() / h)
-            rect.width = rect.height = 1
-            popover.set_pointing_to(rect)
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-            angular = active.get("target", {}).get("kind") == "angle" or message.get("unit") == "°"
-            entry = Gtk.Entry(width_chars=10)
-            entry.update_property([Gtk.AccessibleProperty.LABEL], ["Угол в градусах" if angular else "Размер в миллиметрах"])
-            entry.set_input_purpose(Gtk.InputPurpose.NUMBER)
-            row.append(entry)
-            row.append(Gtk.Label(label="°" if angular else "мм"))
-            box.append(row)
-            error = Gtk.Label(xalign=0, wrap=True, visible=False)
-            error.add_css_class("error")
-            box.append(error)
-            popover.set_child(box)
-            self.dimension_popover, self.dimension_entry, self.dimension_error = popover, entry, error
-            self.dimension_updating = True
-            entry.set_text(str(message["value"]).replace(".", ","))
-            self.dimension_updating = False
-            entry.connect("changed", self.dimension_changed)
-            entry.connect("activate", lambda widget: self.dimension_action("accept", text=widget.get_text(), session=active["session"]))
-            keys = Gtk.EventControllerKey()
-            keys.connect("key-pressed", self.dimension_key)
-            entry.add_controller(keys)
-            popover.connect("closed", lambda source: self.close_dimension(send=True) if source is self.dimension_popover else None)
-            popover.popup()
-            entry.grab_focus()
-            entry.select_region(0, -1)
-        if self.dimension_error:
-            error = message.get("error") or ""
-            self.dimension_error.set_text(error)
-            self.dimension_error.set_visible(bool(error))
-            if error:
-                self.dimension_entry.add_css_class("error")
-            else:
-                self.dimension_entry.remove_css_class("error")
-
-    def dimension_changed(self, entry):
-        if self.dimension_active and not self.dimension_updating:
-            self.dimension_action("input", text=entry.get_text(), session=self.dimension_active["session"])
-
-    def dimension_key(self, _controller, key, _code, _mods):
-        if key == Gdk.KEY_Escape:
-            self.close_dimension(send=True)
-            return True
-        return False
 
     def begin(self, gesture, x, y):
         if not self.frame or self.sequence:
@@ -789,14 +595,6 @@ class SceneInput(Gtk.Widget):
             return
         self.drop_motion()
         x,y = self.local(x,y)
-        target = self.dimension_hit(x, y) if button == 1 else None
-        if target is not None:
-            self.cancel_repair_polygon()
-            self.clear_contact_contour()
-            self.sequence = dict(dimension=target, x=x, y=y)
-            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
-            return
-        self.dimension_click = None
         handle = self.hit_at(x,y)
         repair = self.frame.get("faceSelection") if button == 1 and not handle else None
         kind = self.repair_kind() if repair else ""
@@ -858,7 +656,7 @@ class SceneInput(Gtk.Widget):
         return self.sequence["button"]==0 and self.sequence["handle"].startswith("cube")
 
     def move(self, _, dx, dy):
-        if self.sequence and "dimension" not in self.sequence:
+        if self.sequence:
             packet = self.position(dx,dy)
             if self.on_cube():
                 return
@@ -902,25 +700,6 @@ class SceneInput(Gtk.Widget):
 
     def end(self, _, dx, dy):
         if not self.sequence:
-            return
-        if "dimension" in self.sequence:
-            seq, self.sequence = self.sequence, None
-            settings = self.get_settings()
-            distance = settings.get_property("gtk-double-click-distance")
-            if math.hypot(dx, dy) > distance:
-                self.dimension_click = None
-                return
-            now = time.monotonic()
-            previous = self.dimension_click
-            self.dimension_click = (now, seq["dimension"], seq["x"], seq["y"])
-            if (previous and previous[1] == seq["dimension"]
-                    and (now - previous[0])*1000 <= settings.get_property("gtk-double-click-time")
-                    and math.hypot(seq["x"]-previous[2], seq["y"]-previous[3]) <= distance):
-                self.dimension_click = None
-                self.close_dimension(send=True)
-                self.dimension_session += 1
-                self.dimension_active = dict(session=self.dimension_session, point=(seq["x"], seq["y"]), target=seq["dimension"])
-                self.dimension_action("begin", target=seq["dimension"], session=self.dimension_session)
             return
         packet = self.position(dx,dy)
         if self.pending_motion:
@@ -1010,7 +789,7 @@ class SceneInput(Gtk.Widget):
     def cancel(self):
         self.drop_motion()
         if self.sequence:
-            if "dimension" not in self.sequence and not self.sequence.get("contactShape"):
+            if not self.sequence.get("contactShape"):
                 self.send(dict(self.sequence,phase="cancel"))
             self.sequence = None
             self.set_cursor_from_name(self.idle_cursor())

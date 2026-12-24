@@ -3,8 +3,8 @@ from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
 root = Path(__file__).resolve().parent
-scripts = ["bridge", "surface-normals", "support-regions", "plate-shadow", "view-cube", "gtk-scene", "plate-world", "sketch-curves", "sketch-constraints", "sketch-grid", "viewer", "scene", "place-face", "scale-grips", "rotation-rings",
-           "group-transform", "cut-tool", "transform", "workspace", "print-stats", "islands", "layer-rules", "motion-settings", "settings", "batch-prepare", "virtual-plates", "prepare-sidebar", "sketch-profile", "modeling-objects", "cad-preview", "modeling-features", "sketch-dimension-input", "modeling-history-tip", "modeling-size", "hole-edge-refs", "modeling-hole", "modeling-edge", "modeling-panes", "scene-toolbar", "layer-controls", "support-region-tools", "support-connection-tools", "solid-tools", "geometry-diagnostics"]
+scripts = ["bridge", "surface-normals", "support-regions", "plate-shadow", "view-cube", "gtk-scene", "plate-world", "viewer", "scene", "place-face", "scale-grips", "rotation-rings",
+           "group-transform", "cut-tool", "transform", "workspace", "print-stats", "islands", "layer-rules", "motion-settings", "settings", "batch-prepare", "virtual-plates", "prepare-sidebar", "scene-toolbar", "layer-controls", "support-region-tools", "support-connection-tools", "solid-tools", "geometry-diagnostics"]
 script = "\n".join((root / f"{name}.js").read_text(encoding="utf-8") for name in scripts)
 layout = (root / "layout.html").read_text(encoding="utf-8")
 # Package the same symbolic artwork for GTK and the scene.

@@ -25,16 +25,13 @@ fi
 install -m755 "${LIQUID_SLICER_ENGINE:-target/release/liquid-slicer-engine}" "$app/liquid-slicer-engine"
 if [[ -f "$app/liquid-orca" ]]; then ln -sfn liquid-slicer-engine "$app/liquid-orca"; fi
 install -m644 LICENSE THIRD_PARTY.md "$app/"
-mkdir -p "$app/docs/examples"
-install -m644 docs/liquidmodel.md docs/liquidmodel.schema.json "$app/docs/"
-install -m644 docs/examples/two-hole-plate.liquidmodel docs/examples/hole-row.liquidmodel docs/examples/bolt-circle.liquidmodel "$app/docs/examples/"
 tar --exclude='__pycache__' -czf "$app/source.tar.gz.tmp" Cargo.toml Cargo.lock LICENSE THIRD_PARTY.md README.md src desktop tests docs install.sh
 mv -f "$app/source.tar.gz.tmp" "$app/source.tar.gz"
 # Remove only the links created by previous desktop installers.
 for legacy in "$app/engine/prusa-slicer" "$app/UVtoolsCmd"; do
     if [[ -L "$legacy" ]]; then rm -- "$legacy"; fi
 done
-install -m644 desktop/platform_files.py desktop/calibration_plate.py desktop/app_dialogs.py desktop/print_transfer.py desktop/fleet_queue.py desktop/fleet_dialog.py desktop/project_file.py desktop/model_file.py desktop/project_recovery.py desktop/silhouette_layout.py desktop/support_file.py desktop/virtual_plates.py desktop/plate_bar.py desktop/plate_editor.py desktop/surface_transfer.py desktop/support_links.py desktop/liquid_slicer.py desktop/mesh_repair.py desktop/repair_triangle.py desktop/geometry_diagnostics.py desktop/auto_orientation.py desktop/batch_prepare.py desktop/surface_bake.py desktop/surface_texture.py desktop/cavity_bake.py desktop/mesh_boolean.py desktop/cad_features.py desktop/cad_preview.py desktop/cad_aux_preview.py desktop/feature_editor.py desktop/edge_finish.py desktop/edge_reference.py desktop/hole_edges.py desktop/solid_engine.py desktop/surface_text.py desktop/plane_cut.py desktop/cad_import.py desktop/model_3mf.py desktop/model_export.py desktop/build_plate.py desktop/sla_profiles.py desktop/window_chrome.py desktop/printer_picker.py desktop/resin_picker.py desktop/profile_picker.py desktop/layer_preview.py desktop/layer_navigation.py desktop/mask_view.py desktop/mask_edits.py desktop/island_cleanup.py desktop/mask_editor.py desktop/ctb_parameters.py desktop/layer_controls.py desktop/layer_statistics.py desktop/prepare_sidebar.py desktop/prepare_scene.py desktop/scene_input.py desktop/scene_toolbar.py desktop/stack_dialog.py desktop/resin_editor.py desktop/printers.json desktop/resins.json "$app/"
+install -m644 desktop/platform_files.py desktop/calibration_plate.py desktop/app_dialogs.py desktop/print_transfer.py desktop/fleet_queue.py desktop/fleet_dialog.py desktop/project_file.py desktop/project_recovery.py desktop/silhouette_layout.py desktop/support_file.py desktop/virtual_plates.py desktop/plate_bar.py desktop/plate_editor.py desktop/surface_transfer.py desktop/support_links.py desktop/liquid_slicer.py desktop/mesh_repair.py desktop/repair_triangle.py desktop/geometry_diagnostics.py desktop/auto_orientation.py desktop/batch_prepare.py desktop/surface_bake.py desktop/surface_texture.py desktop/cavity_bake.py desktop/mesh_boolean.py desktop/solid_engine.py desktop/surface_text.py desktop/plane_cut.py desktop/cad_import.py desktop/model_3mf.py desktop/model_export.py desktop/build_plate.py desktop/sla_profiles.py desktop/window_chrome.py desktop/printer_picker.py desktop/resin_picker.py desktop/profile_picker.py desktop/layer_preview.py desktop/layer_navigation.py desktop/mask_view.py desktop/mask_edits.py desktop/island_cleanup.py desktop/mask_editor.py desktop/ctb_parameters.py desktop/layer_controls.py desktop/layer_statistics.py desktop/prepare_sidebar.py desktop/prepare_scene.py desktop/scene_input.py desktop/scene_toolbar.py desktop/stack_dialog.py desktop/resin_editor.py desktop/printers.json desktop/resins.json "$app/"
 /usr/bin/python3 desktop/build_assets.py "$app/desktop.html"
 previous="$HOME/.var/app/com.orcaslicer.OrcaSlicer/config/OrcaSlicer/orca_plugins/liquid_orca/storage"
 if [[ -f "$previous/profiles.json" && ! -e "$state/profiles.json" ]]; then
@@ -70,7 +67,7 @@ Icon=liquid-slicer
 StartupWMClass=liquid-slicer
 Terminal=false
 Categories=Graphics;3DGraphics;
-MimeType=application/x-liquid-slicer-project;application/x-liquid-slicer-model;model/stl;model/obj;model/step;model/iges;model/vnd.3dm;model/3mf;
+MimeType=application/x-liquid-slicer-project;application/x-liquid-slicer-ctb;model/stl;model/obj;model/step;model/iges;model/vnd.3dm;model/3mf;
 ENTRY
 mime_root="${XDG_DATA_HOME:-$HOME/.local/share}/mime"
 install -Dm644 desktop/liquid-step.xml "$mime_root/packages/liquid-step.xml"

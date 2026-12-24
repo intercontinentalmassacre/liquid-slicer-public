@@ -1,13 +1,11 @@
-// Solid operations share the plate transaction and the source-mesh face IDs.
 (() => {
-  const base = get('booleanBase'), operation = get('booleanOperation');
   const pick = get('pickSurfaceText'), apply = get('applySurfaceText');
   const fields = {text:get('surfaceText'), style:get('surfaceTextStyle'), align:get('surfaceTextAlign'), mode:get('surfaceTextMode'),
     height:get('surfaceTextHeight'), depth:get('surfaceTextDepth'), angle:get('surfaceTextAngle'),
     fit:get('surfaceTextFit')};
   const surface = () => fields.fit.value==='follow' ? 'поверхности' : 'плоской площадке';
   const anchor = {left:'левый край', center:'центр', right:'правый край'};
-  let options='', selection='', picking=false, placement=null;
+  let picking=false, placement=null;
 
   function stopPicking(){
     picking=false;
@@ -15,30 +13,7 @@
   }
   function sync(locked = active || !!transfer || layoutPending || fieldEdits || tableTools.dragging() || showingLayers){
     const selected = parts.filter(p=>selectedParts.has(p.id));
-    const models = selected.map(p=>[p.id,partSelector.children[parts.indexOf(p)]?.querySelector('strong')?.textContent || p.name]);
-    const key = JSON.stringify(models);
-    if(key !== options){
-      const previous = base.value;
-      base.replaceChildren(...models.map(([id,name])=>new Option(name,id)));
-      if(models.some(([id])=>id===previous))base.value=previous;
-      options=key;
-    }
-    // Suggest subtraction once per selection, leaving later manual choices intact.
-    const selectionKey=JSON.stringify(selected.map(p=>[p.id,!!p.cutter,p.printEnabled!==false]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
-    if(selectionKey!==selection){
-      selection=selectionKey;
-      const solids=selected.filter(p=>!p.cutter && p.printEnabled!==false);
-      if(solids.length===1 && selected.length>1 && selected.every(p=>p===solids[0] || p.cutter)){
-        base.value=solids[0].id;
-        operation.value='difference';
-      }
-    }
-    const multiple = selected.length >= 2;
     const ready = !locked && !!viewer.token;
-    get('applyBoolean').disabled=base.disabled=operation.disabled=!ready || !multiple;
-    get('booleanHint').textContent=!multiple?'Выберите минимум две модели.':
-      operation.value==='difference'?'Остальные выбранные модели вычитаются из основной.':
-      'Настройки результата берутся из основной модели.';
     const single = !!selectedPartId && selected.length===1;
     pick.disabled=!ready || !single;
     for(const field of Object.values(fields))field.disabled=pick.disabled;
@@ -78,13 +53,6 @@
         mode:fields.mode.value,height:fields.height.valueAsNumber,
         depth:fields.depth.valueAsNumber,angle:fields.angle.valueAsNumber,follow:fields.fit.value==='follow'}});
   };
-  get('applyBoolean').onclick=()=>{
-    tableTools.preserveCamera();
-    status('Расчёт булевой операции…');
-    window.cadPreview?.clear('booleanTools');
-    edit('boolean',{operation:operation.value,base:base.value});
-  };
-  operation.oninput=()=>sync();
   for(const field of Object.values(fields))field.oninput=()=>sync();
   get('surfaceTextTools').addEventListener('toggle',()=>{sync();viewer.refreshView();});
   window.addEventListener('keydown',e=>{

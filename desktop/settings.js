@@ -499,6 +499,7 @@ function restoreProjectSettings({printer,prints,resins}){
   fill('pname',['ip'],{...printer,ip:local?.ip || ''});
   loadScreenGain(printer.screenGain);
   get('machine').value=printer.model;
+  loadOutputFormat(printer);
   const saved=db.prints.find(p=>p.model===printer.model && p.name===prints.name);
   const matches=saved && printKeys.every(key=>saved[key]===prints[key])
     && JSON.stringify(saved.motion??null)===JSON.stringify(prints.motion??null)
@@ -550,7 +551,7 @@ function desktopJobProfile(kind){
     const name=get('pname').value.trim();
     if(!name)throw Error('Введите название профиля принтера.');
     const stored=db.printers.find(p=>p.name===get('printers').value);
-    return {name,model,ip:get('ip').value.trim(),rest:stored?.rest??1,bottom_rest:stored?.bottom_rest??2,screenGain:readScreenGain()};
+    return {name,model,...(machines[model]?.dual_format?{outputFormat:selectedFormat()}:{}),ip:get('ip').value.trim(),rest:stored?.rest??1,bottom_rest:stored?.bottom_rest??2,screenGain:readScreenGain()};
   }
   return presetRow('resins',true);
 }

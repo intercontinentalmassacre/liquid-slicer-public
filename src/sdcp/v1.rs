@@ -236,17 +236,17 @@ pub(super) fn upload(
         .and_then(|s| s.to_str())
         .context("Неверное имя файла")?;
     ensure!(
-        name.ends_with(".goo")
+        (name.ends_with(".ctb") || name.ends_with(".goo"))
             && name
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)),
-        "Для передачи используйте имя из латиницы и цифр с окончанием .goo"
+        "Для передачи используйте имя из латиницы и цифр с окончанием .ctb или .goo"
     );
     let mut file = File::open(path)?;
     let size = file.metadata()?.len();
     ensure!(
         (1..=u32::MAX as u64).contains(&size),
-        "Размер GOO выходит за пределы SDCP v1"
+        "Размер файла выходит за пределы SDCP v1"
     );
     let mut digest = Md5::new();
     io::copy(&mut file, &mut digest)?;
@@ -287,7 +287,7 @@ pub(super) fn upload(
         session.wait(&request, None)?;
     }
 
-    let offer = FileOffer::new(local, ip, file, size, &checksum)?;
+    let offer = FileOffer::new(local, ip, file, size, &checksum, name.ends_with(".ctb"))?;
     let payload = json!({"Check":0, "CleanCache":0, "Compress":0, "FileSize":size,
         "Filename":name, "MD5":checksum, "URL":offer.url});
     println!("Принтер подключён · передача {name}");

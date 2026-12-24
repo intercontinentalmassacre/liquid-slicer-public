@@ -19,9 +19,17 @@ get('partName').value='  ';const count=calls.length;get('renamePart').onclick();
 const details={open:false};get('partName').closest=()=>details;
 partSelector.ondblclick({target:{closest:()=>({querySelector:()=>({value:'clicked-object'})})}});
 assert.equal(calls.at(-1)[1],'clicked-object');assert.equal(get('partName').value,'clicked-object');assert.equal(details.open,true);
-get('primitiveOperation').value='difference';get('primitiveKind').value='sphere';get('primitiveX').value=get('primitiveY').value=get('primitiveZ').value='20';
-get('addPrimitive').onclick();assert.equal(calls.at(-1)[0],'add_primitive');assert.equal(calls.at(-1)[1].kind,'sphere');assert.equal(calls.at(-1)[1].operation,'difference');assert.deepEqual(Array.from(calls.at(-1)[1].dimensions),[20,20,20]);
-get('primitiveX').reportValidity=()=>false;const before=calls.length;get('addPrimitive').onclick();assert.equal(calls.length,before);
+for(const kind of ['cube','cylinder','sphere','cone']){
+  get('primitiveKind').value=kind;
+  get('addPrimitive').onclick();
+  const [cmd,spec]=calls.pop();
+  assert.equal(cmd,'add_primitive');
+  assert.equal(spec.kind,kind);
+  assert.equal(spec.operation,'separate');
+  assert.deepEqual(Array.from(spec.dimensions),[20,20,20]);
+}
+get('addPrimitive').disabled=true;
+const before=calls.length;get('addPrimitive').onclick();assert.equal(calls.length,before);
 
 const mirrorStart=source.indexOf("['X','Y','Z'].forEach((axis,i)=>get('mirror'+axis).onclick");
 const mirrorEnd=source.indexOf("get('refresh').onclick",mirrorStart);

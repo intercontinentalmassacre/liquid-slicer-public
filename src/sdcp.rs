@@ -71,11 +71,11 @@ fn upload(path: &Path, ip: Ipv4Addr) -> Result<()> {
         .and_then(|s| s.to_str())
         .context("Неверное имя файла")?;
     ensure!(
-        name.ends_with(".ctb")
+        (name.ends_with(".ctb") || name.ends_with(".goo"))
             && name
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)),
-        "Для передачи используйте имя из латиницы, цифр, точки, дефиса или подчёркивания с окончанием .ctb"
+        "Для передачи используйте имя из латиницы, цифр, точки, дефиса или подчёркивания с окончанием .ctb или .goo"
     );
     let mut input = File::open(path)?;
     let size = input.metadata()?.len();

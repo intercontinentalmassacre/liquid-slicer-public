@@ -81,19 +81,6 @@ def save_plates(path, plates, active, config):
          plate_data=dict(plates=rows, activePlate=active))
 
 
-def _has_exterior_rim(steps):
-    return any(reference.get("exterior", False)
-               for step in steps for reference in step.get("edges", [step.get("edge", {})]))
-
-
-def _has_face_plane(steps):
-    return any(step.get("plane") == "face" or step.get("operation") == "tangentPlane" for step in steps)
-
-
-def _has_plane_attachment(steps):
-    return any(step.get("operation") == "tangentPlane" and "attachment" in step for step in steps)
-
-
 def save(path, parts, message, *, plate_data=None):
     rows = [dict(name=p.name, instance=p.instance, group=p.group, angles=p.angles, scale=p.scale,
                  xy=p.xy, bottom=p.bottom, mirrored=p.mirrored) for p in parts]
@@ -131,47 +118,10 @@ def save(path, parts, message, *, plate_data=None):
         version = 12
     if any(len(mark) == 9 for mark in message["points"]):
         version = 13
-    from cad_features import EDGE_OPERATIONS, WRAP_OPERATIONS
-    for part, row in zip(parts, rows):
-        if part.history:
-            row["features"] = part.history.steps
-            row["featureTip"] = part.history.tip
-            version = max(version, 15 if part.history.source is not None or any(
-                step.get("operation") in EDGE_OPERATIONS or step.get("operation") == "mesh" for step in part.history.steps) else 14)
-            if any("edges" in step for step in part.history.steps):
-                version = max(version, 16)
-            if any(step.get("shape") == "polygon" for step in part.history.steps):
-                version = max(version, 18 if any("contours" in step for step in part.history.steps) else 17)
-            if any("curves" in step for step in part.history.steps):
-                version = max(version, 19)
-            if any(step.get("constraints") for step in part.history.steps):
-                version = max(version, 20)
-            if any(step["operation"] == "linearPattern" for step in part.history.steps):
-                version = max(version, 21)
-            if any(step["operation"] == "circularPattern" for step in part.history.steps):
-                version = max(version, 22)
-            if any(c.get("kind") == "angle" for step in part.history.steps for c in step.get("constraints", ())):
-                version = max(version, 23)
-            if any(c.get("kind") == "pointDistance" for step in part.history.steps for c in step.get("constraints", ())):
-                version = max(version, 24)
-            if _has_exterior_rim(part.history.steps):
-                version = max(version, 25)
-            if any(step.get("extent", "blind") != "blind" for step in part.history.steps):
-                version = max(version, 26)
-            if any(step["operation"] in WRAP_OPERATIONS for step in part.history.steps):
-                version = max(version, 29)
-            elif _has_plane_attachment(part.history.steps):
-                version = max(version, 28)
-            elif _has_face_plane(part.history.steps):
-                version = max(version, 27)
-            if part.history.source is not None:
-                row["sourceMesh"] = True
     manifest = json.dumps(dict(version=max(version, 9) if links else version, parts=rows, settings=config,
                                points=message["points"], drains=message["drains"], **extra),
                           ensure_ascii=False, allow_nan=False).encode()
-    mesh_size = sum(p.original.size * 8 + p.faces.size * 4 +
-                    (p.history.source[0].size * 8 + p.history.source[1].size * 4
-                     if p.history and p.history.source is not None else 0) for p in parts)
+    mesh_size = sum(p.original.size * 8 + p.faces.size * 4 for p in parts)
     if len(manifest) > MAX_MANIFEST or len(manifest) + mesh_size > MAX_BYTES:
         raise ValueError("Проект превышает допустимый размер.")
     temp = NamedTemporaryFile(dir=Path(path).parent, delete=False)
@@ -181,13 +131,6 @@ def save(path, parts, message, *, plate_data=None):
             for i, part in enumerate(parts):
                 archive.writestr(f"{i}.vertices", np.asarray(part.original, dtype="<f8").tobytes())
                 archive.writestr(f"{i}.faces", np.asarray(part.faces, dtype="<u4").tobytes())
-                if part.history and part.history.source is not None:
-                    vertices, faces = part.history.source
-                    for name, array, dtype in ((f"{i}.source.vertices", vertices, "<f8"),
-                                               (f"{i}.source.faces", faces, "<u4")):
-                        data = np.ascontiguousarray(array, dtype=dtype)
-                        with archive.open(name, "w") as stream:
-                            stream.write(memoryview(data).cast("B"))
         os.replace(temp.name, path)
     finally:
         Path(temp.name).unlink(missing_ok=True)
@@ -237,48 +180,6 @@ def load(path, *, with_plates=False):
                 cutter = row.get("cutter", False)
                 if any(type(value) is not bool for value in (hidden, enabled, cutter)):
                     raise ValueError("Повреждены параметры видимости или печати.")
-                if "features" in row:
-                    if data["version"] < 14:
-                        raise ValueError("Версия проекта не поддерживает историю построения.")
-                    from cad_features import EDGE_OPERATIONS, WRAP_OPERATIONS, checked_features
-                    steps = checked_features(row["features"])
-                    if data["version"] < 29 and any(step["operation"] in WRAP_OPERATIONS for step in steps):
-                        raise ValueError("Версия проекта не поддерживает обёртку профиля на цилиндре.")
-                    if data["version"] < 28 and _has_plane_attachment(steps):
-                        raise ValueError("Версия проекта не поддерживает привязанные касательные плоскости.")
-                    if data["version"] < 27 and _has_face_plane(steps):
-                        raise ValueError("Версия проекта не поддерживает плоскости граней и касательные плоскости.")
-                    if data["version"] < 26 and any(step.get("extent", "blind") != "blind" for step in steps):
-                        raise ValueError("Версия проекта не поддерживает новые режимы глубины выдавливания.")
-                    if data["version"] < 25 and _has_exterior_rim(steps):
-                        raise ValueError("Версия проекта не поддерживает наружные круговые кромки.")
-                    if data["version"] < 24 and any(
-                            c["kind"] == "pointDistance" for step in steps for c in step.get("constraints", ())):
-                        raise ValueError("Версия проекта не поддерживает расстояния между точками эскиза.")
-                    if data["version"] < 23 and any(
-                            c["kind"] == "angle" for step in steps for c in step.get("constraints", ())):
-                        raise ValueError("Версия проекта не поддерживает угловые ограничения эскиза.")
-                    if data["version"] < 22 and any(step["operation"] == "circularPattern" for step in steps):
-                        raise ValueError("Версия проекта не поддерживает круговые массивы.")
-                    if data["version"] < 21 and any(step["operation"] == "linearPattern" for step in steps):
-                        raise ValueError("Версия проекта не поддерживает линейные массивы.")
-                    if data["version"] < 20 and any(step.get("constraints") for step in steps):
-                        raise ValueError("Версия проекта не поддерживает ограничения эскиза.")
-                    if data["version"] < 19 and any("curves" in step for step in steps):
-                        raise ValueError("Версия проекта не поддерживает окружности и дуги в контуре.")
-                    if data["version"] < 18 and any("contours" in step for step in steps):
-                        raise ValueError("Версия проекта не поддерживает многоконтурные эскизы.")
-                    if data["version"] < 17 and any(step.get("shape") == "polygon" for step in steps):
-                        raise ValueError("Версия проекта не поддерживает контурные эскизы.")
-                    if data["version"] < 16 and any("edges" in step for step in steps):
-                        raise ValueError("Версия проекта не поддерживает наборы рёбер.")
-                    if data["version"] < 15 and any(step.get("operation") in (*EDGE_OPERATIONS, "mesh") for step in steps):
-                        raise ValueError("Версия проекта не поддерживает историю сетки и рёбер.")
-                    source = None
-                    if row.get("sourceMesh"):
-                        source = (np.frombuffer(archive.read(f"{i}.source.vertices"), "<f8").reshape(-1, 3),
-                                  np.frombuffer(archive.read(f"{i}.source.faces"), "<u4").reshape(-1, 3))
-                    part = part.with_features(steps, row.get("featureTip"), source)
                 parts.append(replace(part, group=group, instance=row["instance"], mirrored=tuple(mirror),
                                      hidden=hidden, print_enabled=enabled and not cutter, cutter=cutter,
                                      bottom=float(row["bottom"]), settings=checked_part_settings(row.get("settings", {}))))

@@ -32,122 +32,6 @@ def column(spacing=0):
     return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=spacing)
 
 
-def sketch_scale(profile, width, height):
-    profile = profile or {}
-    center = profile.get("center") or [0, 0]
-    size = profile.get("size") or [0, 0]
-    radius = profile.get("radius") or 0
-    contours = profile.get("contours") or [profile.get("points") or []]
-    handles = profile.get("handles") if isinstance(profile.get("handles"), list) else contours
-    points = ([point for ring in (*contours, *handles) for point in ring] +
-              ([profile["pendingPoint"]] if isinstance(profile.get("pendingPoint"), list) else []) +
-              (profile.get("toolPicks") or [])) if profile.get("shape") == "polygon" else []
-    extent = max(20, abs(center[0])+abs(size[0])/2, abs(center[1])+abs(size[1])/2,
-                 abs(center[0])+abs(radius), abs(center[1])+abs(radius),
-                 *(abs(value) for point in points for value in point))
-    return max(.001, min(width, height)*.42/extent)
-
-
-def draw_sketch_profile(area, cr, width, height):
-    profile = area.profile or {}
-    scale = getattr(area, "drag_scale", None) or sketch_scale(profile, width, height)
-    cr.set_source_rgb(.14,.16,.18); cr.paint()
-    cr.set_line_width(1)
-    grid_step = profile.get("gridStep") or 0
-    step = grid_step if isinstance(grid_step, (int, float)) and grid_step > 0 else 10
-    while step*scale < 18: step *= 2
-    cr.set_source_rgb(.25,.28,.30)
-    x = width/2 % (step*scale)
-    while x < width:
-        cr.move_to(x,0); cr.line_to(x,height); x += step*scale
-    y = height/2 % (step*scale)
-    while y < height:
-        cr.move_to(0,y); cr.line_to(width,y); y += step*scale
-    cr.stroke()
-    cr.set_source_rgb(.50,.55,.57)
-    cr.move_to(width/2,0); cr.line_to(width/2,height)
-    cr.move_to(0,height/2); cr.line_to(width,height/2); cr.stroke()
-    if profile.get("shape") == "polygon":
-        import cairo
-        contours = profile.get("contours") or [profile.get("points") or []]
-        closed = profile.get("closedContours")
-        if not isinstance(closed, list):
-            closed = [bool(profile.get("closed"))]
-        active = profile.get("activeContour")
-        active = active if type(active) is int else 0
-        positions = [[(width/2+u*scale, height/2-v*scale) for u, v in ring] for ring in contours]
-        for index, coords in enumerate(positions):
-            if index >= len(closed) or not closed[index] or len(coords) < 3:
-                continue
-            cr.move_to(*coords[0])
-            for point in coords[1:]: cr.line_to(*point)
-            cr.close_path()
-        cr.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
-        cr.set_source_rgba(.30,.75,.95,.25); cr.fill()
-        cr.set_fill_rule(cairo.FILL_RULE_WINDING)
-        for contour, coords in enumerate(positions):
-            if not coords: continue
-            cr.move_to(*coords[0])
-            for point in coords[1:]: cr.line_to(*point)
-            if contour < len(closed) and closed[contour] and len(coords) >= 3: cr.close_path()
-            cr.set_source_rgb(*((.55,.85,1.) if contour == active else (.55,.67,.72)))
-            cr.set_line_width(2 if contour == active else 1.5); cr.stroke()
-        handles = profile.get("handles") if isinstance(profile.get("handles"), list) else contours
-        for contour, ring in enumerate(handles):
-            for index, (u, v) in enumerate(ring):
-                x,y = width/2+u*scale, height/2-v*scale
-                selected = contour == active and index == profile.get("selected")
-                cr.arc(x,y,5 if selected else 3.5,0,6.283185307)
-                color = (1.,.88,.5) if selected else ((.55,.85,1.) if contour == active else (.55,.67,.72))
-                cr.set_source_rgb(*color); cr.fill_preserve()
-                cr.set_source_rgb(.09,.20,.30); cr.set_line_width(1); cr.stroke()
-        pending = profile.get("pendingPoint")
-        if isinstance(pending, (list, tuple)) and len(pending) == 2:
-            x,y = width/2+pending[0]*scale, height/2-pending[1]*scale
-            cr.arc(x,y,5,0,6.283185307); cr.set_source_rgb(1.,.74,.39); cr.fill_preserve()
-            cr.set_source_rgb(.29,.17,.03); cr.set_line_width(1.5); cr.stroke()
-        picks = profile.get("toolPicks") or []
-        if len(picks) > 1:
-            cr.move_to(width/2+picks[0][0]*scale, height/2-picks[0][1]*scale)
-            for u, v in picks[1:]: cr.line_to(width/2+u*scale, height/2-v*scale)
-            cr.set_source_rgb(1.,.74,.39); cr.set_line_width(1.5); cr.stroke()
-        for u, v in picks:
-            cr.arc(width/2+u*scale,height/2-v*scale,5,0,6.283185307)
-            cr.set_source_rgb(1.,.74,.39); cr.fill_preserve()
-            cr.set_source_rgb(.29,.17,.03); cr.set_line_width(1.5); cr.stroke()
-    else:
-        center = profile.get("center") or [0,0]
-        x,y = width/2+center[0]*scale,height/2-center[1]*scale
-        cr.set_source_rgba(.30,.75,.95,.25)
-        if profile.get("shape") == "circle":
-            cr.arc(x,y,abs(profile.get("radius") or 0)*scale,0,6.283185307)
-        else:
-            size = profile.get("size") or [0,0]
-            w,h = abs(size[0])*scale,abs(size[1])*scale
-            cr.rectangle(x-w/2,y-h/2,w,h)
-        cr.fill_preserve(); cr.set_source_rgb(.55,.85,1); cr.set_line_width(2); cr.stroke()
-        cr.arc(x,y,3,0,6.283185307); cr.fill()
-    cr.set_source_rgb(.81,.84,.85)
-    cr.select_font_face("sans")
-    cr.set_font_size(11)
-    cr.move_to(8,15)
-    shown = grid_step if grid_step else step
-    cr.show_text(str(profile.get("plane") or "XY") + " · " + format(shown, "g").replace(".", ",") + " мм")
-    axes = {"XY": ("X", "Y"), "XZ": ("X", "Z"), "YZ": ("Y", "Z")}.get(profile.get("plane"), ("U", "V"))
-    cr.move_to(width-14, max(14, min(height-5, height/2-5))); cr.show_text(axes[0])
-    cr.move_to(max(4, min(width-14, width/2+5)), 14); cr.show_text(axes[1])
-
-
-def sketch_profile_texture(area, width, height):
-    import cairo
-    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
-    draw_sketch_profile(area, cairo.Context(surface), width, height)
-    surface.flush()
-    pixels = GLib.Bytes.new(bytes(surface.get_data()))
-    return Gdk.MemoryTexture.new(width, height, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED,
-                                 pixels, surface.get_stride())
-
-
 class NativeForm:
     def _button(self, item):
         key = item["id"]
@@ -155,20 +39,7 @@ class NativeForm:
         button = Gtk.ToggleButton() if toggle else Gtk.Button()
         if item["type"] == "tab" or key in ICONS or item.get("icon"):
             button.add_css_class("flat")
-        if key == "modelingRemoveFeature":
-            button.add_css_class("flat")
-            button.set_halign(Gtk.Align.START)
-            button.set_margin_top(6)
         button.connect("clicked", lambda *_: self.send(key, "click"))
-        if key.startswith(("modelingEditSketch-", "modelingEditFeature-")):
-            label = caption(wrap=True)
-            button.set_child(label)
-            button.set_hexpand(True)
-            if key.startswith("modelingEditSketch-"):
-                button.set_margin_start(10)
-            return button, label
-        if key.startswith("modelingToggleSketch-"):
-            button.add_css_class("modeling-sketch-disclosure")
         return (button,)
 
     def _field(self, item):
@@ -225,44 +96,6 @@ class NativeForm:
 
     def _make(self, item):
         key, kind = item["id"], item["type"]
-        if kind == "feature-node":
-            box = column()
-            box.add_css_class("feature-node")
-            return (box,)
-        if kind == "feature-line":
-            return (Gtk.Box(spacing=0),)
-        if kind == "tree-button":
-            button = Gtk.Box() if item.get("static") else Gtk.Button()
-            button.add_css_class("feature-tree-button")
-            button.add_css_class("feature-" + item["role"])
-            if not item.get("static"):
-                button.connect("clicked", lambda *_: self.send(key, "click"))
-            content = Gtk.Box(spacing=6)
-            icon = Gtk.Image(pixel_size=16)
-            label = caption()
-            content.append(icon)
-            content.append(label)
-            if item.get("static"):
-                button.append(content)
-            else:
-                button.set_child(content)
-            if item["role"] != "disclosure":
-                button.set_hexpand(True)
-            return button, icon, label
-        if kind == "search":
-            field = Gtk.SearchEntry()
-            field.set_hexpand(True)
-            field.set_size_request(0, -1)
-            field.connect("changed", lambda w: self.send(key, "input", w.get_text()))
-            keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-            def clear_search(_, keyval, *_args):
-                if keyval == Gdk.KEY_Escape and field.get_text():
-                    field.set_text("")
-                    return True
-                return False
-            keys.connect("key-pressed", clear_search)
-            field.add_controller(keys)
-            return (field,)
         if kind == "row":
             return (Gtk.Box(spacing=3),)
         if kind == "axes":
@@ -325,53 +158,6 @@ class NativeForm:
             box.append(label)
             box.append(scroll)
             return box, label, view
-        if kind == "sketch-profile":
-            # Cairo is bundled in the host venv, but its GI foreign converter is
-            # not. Render offscreen and hand GTK a plain memory texture instead.
-            area = Gtk.Picture(hexpand=True, focusable=True, can_shrink=True)
-            area.set_size_request(-1, 190)
-            area.set_content_fit(Gtk.ContentFit.FILL)
-            area.profile = None
-            area.drag_scale = None
-            area.render_key = None
-            def refresh(widget, _clock):
-                width, height = widget.get_width(), widget.get_height()
-                if width <= 0 or height <= 0:
-                    return True
-                current = (width, height, repr(widget.profile))
-                if current != widget.render_key:
-                    widget.render_key = current
-                    widget.set_paintable(sketch_profile_texture(widget, width, height))
-                return True
-            area.add_tick_callback(refresh)
-            drag = Gtk.GestureDrag(button=1)
-            def point(widget, x, y):
-                scale = area.drag_scale or sketch_scale(area.profile, area.get_width(), area.get_height())
-                return (x-area.get_width()/2)/scale, (area.get_height()/2-y)/scale
-            def begin(_, x, y):
-                area.drag_scale = sketch_scale(area.profile, area.get_width(), area.get_height())
-                area.drag_start = (x,y)
-                px,py = point(area,x,y)
-                self.send(key,"sketch",dict(phase="start",x=px,y=py,zoom=area.drag_scale))
-            def move(_, x, y):
-                px,py = point(area,area.drag_start[0]+x,area.drag_start[1]+y)
-                self.send(key,"sketch",dict(phase="move",x=px,y=py))
-            def end(_, x, y):
-                px,py = point(area,area.drag_start[0]+x,area.drag_start[1]+y)
-                self.send(key,"sketch",dict(phase="end",x=px,y=py))
-                area.drag_scale = None
-                area.render_key = None
-            drag.connect("drag-begin",begin)
-            drag.connect("drag-update",move)
-            drag.connect("drag-end",end)
-            def cancel(*_):
-                if area.drag_scale is not None:
-                    self.send(key,"sketch",dict(phase="cancel",x=0,y=0))
-                    area.drag_scale = None
-                    area.render_key = None
-            drag.connect("cancel",cancel)
-            area.add_controller(drag)
-            return (area,)
         if kind == "gain-preview":
             area = Gtk.DrawingArea(content_height=90, hexpand=True)
             area.grid = []
@@ -399,8 +185,6 @@ class NativeForm:
             choices = choice_list()
             field = combo_row(item["label"])
             field.set_enable_search(key == "machine")
-            if key in ("modelingTip", "modelingPatternSource"):
-                field.set_use_subtitle(True)
             field.options = []
             def choose(widget, *_):
                 index = widget.get_selected()
@@ -429,31 +213,11 @@ class NativeForm:
         widget, *pieces = widgets
         kind, key, title = item["type"], item["id"], item.get("label", "")
         widget.set_sensitive(not item.get("disabled"))
-        if kind in ("row", "list", "axes", "section-list", "feature-node", "feature-line"):
+        if kind in ("row", "list", "axes", "section-list"):
             self._fill(widget, item["children"])
             return
         widget.set_tooltip_text(item.get("error") or item.get("hint") or None)
-        if kind == "tree-button":
-            icon, label = pieces
-            role = item["role"]
-            name = ("pan-down-symbolic" if item.get("expanded") else "pan-end-symbolic") if role == "disclosure" else item.get("icon") or ("document-edit-symbolic" if role == "sketch" else "applications-engineering-symbolic")
-            if not name.endswith("-symbolic"):
-                name = "liquid-" + name.lower() + "-symbolic"
-            icon.set_from_icon_name(name)
-            label.set_visible(role != "disclosure")
-            label.set_label(title.replace("↳ ", " ").replace("\n", " · "))
-            widget.set_tooltip_text(item.get("hint") or title)
-            widget.update_property([Gtk.AccessibleProperty.LABEL], [item.get("hint") or title])
-            if role == "disclosure":
-                widget.update_state([Gtk.AccessibleState.EXPANDED], [int(item.get("expanded", False))])
-            for css, enabled in (("selected", item.get("active")), ("muted", item.get("muted"))):
-                (widget.add_css_class if enabled else widget.remove_css_class)(css)
-        elif kind == "search":
-            widget.update_property([Gtk.AccessibleProperty.LABEL], [title])
-            widget.set_placeholder_text(item.get("placeholder") or None)
-            if widget.get_text() != item["value"]:
-                widget.set_text(item["value"])
-        elif kind in ("note", "heading", "warning"):
+        if kind in ("note", "heading", "warning"):
             widget.set_label(title)
         elif kind in ("preset", "part"):
             label, note, icon, end = pieces
@@ -499,12 +263,9 @@ class NativeForm:
                 widget.set_tooltip_text(item.get("hint") or title)
             elif item.get("color"):
                 widget.set_child(resin_swatch(item["color"], bool(item.get("clear"))))
-            elif key.startswith(("modelingEditSketch-", "modelingEditFeature-")):
-                pieces[0].set_label(title)
             else:
                 widget.set_label(title)
-            accessible_name = item.get("hint") if key.startswith("modelingToggleSketch-") else title
-            widget.update_property([Gtk.AccessibleProperty.LABEL], [accessible_name or title])
+            widget.update_property([Gtk.AccessibleProperty.LABEL], [title])
             if isinstance(widget, Gtk.ToggleButton):
                 widget.set_active(item.get("active", False))
         elif kind == "axis":
@@ -530,10 +291,6 @@ class NativeForm:
             field = view.get_buffer()
             if field.get_text(*field.get_bounds(), True) != item["value"]:
                 field.set_text(item["value"])
-        elif kind == "sketch-profile":
-            widget.profile = item.get("profile")
-            widget.update_property([Gtk.AccessibleProperty.LABEL], [title or "Эскиз профиля"])
-            widget.render_key = None
         elif kind == "gain-preview":
             widget.grid = item["grid"]
             widget.update_property([Gtk.AccessibleProperty.LABEL], [title])

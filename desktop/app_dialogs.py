@@ -13,8 +13,7 @@ import resin_editor as resin
 from build_plate import STEP_DETAILS
 
 
-DEFAULTS = {"theme": "system", "grid": True, "ruler": True, "step_detail": "default",
-            "sketchGridEnabled": False, "sketchGridSize": 1.0}
+DEFAULTS = {"theme": "system", "grid": True, "ruler": True, "step_detail": "default"}
 THEMES = {"system": "Системная", "light": "Светлая", "dark": "Тёмная"}
 
 
@@ -24,7 +23,7 @@ def read_preferences():
         data = json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, ValueError):
         return DEFAULTS.copy()
-    choices = {"theme": THEMES, "step_detail": STEP_DETAILS, "sketchGridSize": (.1, .5, 1., 2., 5., 10.)}
+    choices = {"theme": THEMES, "step_detail": STEP_DETAILS}
     prefs = DEFAULTS.copy()
     if isinstance(data, dict):
         for key, default in DEFAULTS.items():

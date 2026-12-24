@@ -94,7 +94,7 @@ class WifiTransfer(unittest.TestCase):
             self.assertEqual((args["Filename"], args["FileSize"], args["MD5"]), (path.name, len(source), checksum))
             self.assertEqual(args["CleanCache"], 0)
             url = urlsplit(args["URL"].replace("${ipaddr}", sender[0]))
-            self.assertTrue(url.path.endswith(".goo"))
+            self.assertTrue(url.path.endswith(path.suffix))
             http = HTTPConnection(url.hostname, url.port, timeout=4, source_address=(IP, 0))
             try:
                 for method in ["HEAD", "GET"]:
@@ -114,10 +114,10 @@ class WifiTransfer(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             mesh = Path(tmp, "cube.stl")
             trimesh.creation.box(extents=(2, 2, .08)).export(mesh)
-            for family in ["Mars 4", "Saturn 3"]:
+            for family, suffix in [("Mars 4", ".goo"), ("Saturn 3", ".goo"), ("Saturn 3", ".ctb")]:
                 name = "ELEGOO " + family + " Ultra"
                 key = name.lower().replace(" ", "-")
-                path = Path(tmp, key + ".goo")
+                path = Path(tmp, key + suffix)
                 subprocess.run([ENGINE, "slice", mesh, path, "--printer", key], check=True, capture_output=True)
                 outcomes = ["ok"] if family == "Saturn 3" else ["ok", "busy", "mismatch", "reject", "disconnect", "failed", "stale", "changed-board"]
                 for outcome in outcomes:

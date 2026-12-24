@@ -7,7 +7,7 @@ import numpy as np
 import trimesh
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "desktop"))
-from build_plate import GAP, Part, arrange, check_layout, combined, place_pasted, remap_contacts, resize_selection, selected_members, transform_group, world_vertices
+from build_plate import GAP, Part, arrange, check_layout, combined, place_pasted, remap_contacts, selected_members, transform_group, world_vertices
 
 
 def box(size):
@@ -16,41 +16,6 @@ def box(size):
 
 
 class BuildPlate(unittest.TestCase):
-    def test_exact_sizes_use_rotated_group_bounds_and_preserve_plate_anchor(self):
-        first = replace(box((2, 4, 8)).transform((20, 35, 40), 100, (-5, -4)), group=7, bottom=3)
-        second = replace(box((10, 3, 5)).transform((0, -20, 75), 100, (13, 6)), group=7, bottom=7)
-        other = replace(box((6, 4, 2)), xy=(30, -20))
-        parts = [first, other, second]
-        before = np.concatenate([world_vertices(first), world_vertices(second)])
-        low, high = before.min(axis=0), before.max(axis=0)
-        anchor = np.array([*((low+high)/2)[:2], low[2]])
-        target = [40., 25., 10.]
-        moved = resize_selection(parts, [first.id], target)
-        self.assertIs(moved[1], other)
-        for actual, old in zip((moved[0], moved[2]), (first, second)):
-            expected = (world_vertices(old) - anchor) * (target / (high-low)) + anchor
-            np.testing.assert_allclose(world_vertices(actual), expected, atol=6e-6)
-            self.assertEqual((actual.id, actual.instance, actual.group), (old.id, old.instance, old.group))
-            self.assertIs(actual.faces, old.faces)
-        after = np.concatenate([world_vertices(moved[0]), world_vertices(moved[2])])
-        np.testing.assert_allclose(np.ptp(after, axis=0), target, atol=6e-6)
-
-    def test_exact_sizes_keep_flat_axes_flat_and_reject_invalid_requests(self):
-        flat = Part.load("flat", np.array([(0., 0., 0.), (3., 0., 0.), (0., 4., 0.)]), np.array([[0, 1, 2]]))
-        parts = [flat]
-        self.assertIs(resize_selection(parts, [flat.id], list(flat.size)), parts)
-        resized, = resize_selection(parts, [flat.id], [6., 2., 0.])
-        np.testing.assert_allclose(resized.size, [6., 2., 0.])
-        vertical = flat.transform((90, 0, 0), 100, (0, 0))
-        taller, = resize_selection([vertical], [vertical.id], [3., 0., 8.])
-        np.testing.assert_allclose(taller.size, [3., 0., 8.], atol=1e-10)
-        for ids, dimensions in [
-                ([flat.id, "stale"], [3., 4., 0.]), ([flat.id], [3., float("nan"), 0.]),
-                ([flat.id], [3., 4., 1.]), ([flat.id], [3., 0., 0.]), ([flat.id], [1e9, 4., 0.])]:
-            with self.subTest(ids=ids, dimensions=dimensions), self.assertRaises(ValueError):
-                resize_selection(parts, ids, dimensions)
-        np.testing.assert_allclose(flat.size, [3., 4., 0.])
-
     def test_select_and_pack_group_as_a_unit_without_reordering_faces(self):
         left = replace(box((7, 5, 3)), group=7, xy=(-9, 3), bottom=4)
         right = replace(box((4, 6, 8)), group=7, xy=(8, -5))

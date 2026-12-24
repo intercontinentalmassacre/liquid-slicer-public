@@ -133,851 +133,8 @@ const subtractSceneVectors=(a,b)=>Array.from(a,(v,i)=>v-b[i]);
 const sceneCross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const sceneDot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 
-const featurePlaneAxes={
-  XY:[[1,0,0],[0,1,0],[0,0,1]],
-  XZ:[[1,0,0],[0,0,1],[0,-1,0]],
-  YZ:[[0,1,0],[0,0,1],[1,0,0]]
-};
-
-function sketchAxes(feature){
-  if(feature?.plane!=='face')return featurePlaneAxes[feature?.plane];
-  const frame=feature.frame;
-  if(!frame || ![frame.origin,frame.x,frame.normal].every(v=>Array.isArray(v) && v.length===3 && v.every(Number.isFinite)))return null;
-  return [frame.x,sceneCross(frame.normal,frame.x),frame.normal];
-}
-
-// Recognise faces in construction coordinates, before nonuniform scale turns
-// circles into ellipses. Face IDs and barycentric picks stay in source order.
-function partSketchSurfaces(vertices,faces,part,sceneCenter){
-  const basis=rotationBasis(part.angles);
-  const inverse=part.scale.map((percent,i)=>100/percent*(part.mirrored?.[i] ? -1 : 1));
-  const shift=sceneCenter.map((v,i)=>v-part.cadOrigin[i]);
-  const start=part.vertex*3;
-  const local=new Float64Array(part.vertexCount*3);
-  for(let i=0;i<local.length;i+=3){
-    const x=vertices[start+i]+shift[0], y=vertices[start+i+1]+shift[1], z=vertices[start+i+2]+shift[2];
-    for(let k=0;k<3;k++)local[i+k]=(x*basis[0][k]+y*basis[1][k]+z*basis[2][k])*inverse[k];
-  }
-  const indices=Uint32Array.from(faces.subarray(3*part.first,3*part.end),v=>v-part.vertex);
-  const reversed=inverse.filter(v=>v<0).length%2===1;
-  if(reversed){
-    for(let i=0;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];
-  }
-  const mesh=supportRegionGeometry(local,indices,surfaceTopology(local,indices));
-  return ([f,u,v],tangent)=>mesh.sketchFrame(reversed ? [f-part.first,v,u] : [f-part.first,u,v],tangent);
-}
-
-// A through cut depends on the stock at this step. Its rebuilt mesh supplies the preview.
-function extrusionEnds(feature){
-  const {offset,depth,reverseDepth}=feature;
-  if(!Number.isFinite(depth) || !depth)return null;
-  switch(feature.extent ?? 'blind'){
-    case 'blind': return [offset,offset+depth];
-    case 'symmetric': return depth>0 ? [offset-depth/2,offset+depth/2] : null;
-    case 'twoSided':
-      return depth>0 && Number.isFinite(reverseDepth) && reverseDepth>0 ? [offset-reverseDepth,offset+depth] : null;
-    default: return null;
-  }
-}
-
-function featurePreviewGeometry({feature,stage,part,pattern}){
-  if(stage==='pattern'){
-    if(!part || !feature || !pattern ||
-       !Number.isInteger(pattern.count) || pattern.count<2 || pattern.count>128)return null;
-    const circular=pattern.operation==='circularPattern';
-    const raw=circular ? pattern.axisDirection : pattern.direction;
-    if(!Array.isArray(raw) || raw.length!==3 || !raw.every(Number.isFinite))return null;
-    if(circular){
-      if(!Array.isArray(pattern.axisOrigin) || pattern.axisOrigin.length!==3 ||
-         !pattern.axisOrigin.every(p=>Number.isFinite(p) && Math.abs(p)<=10000) ||
-         !Number.isFinite(pattern.angleDegrees) || !pattern.angleDegrees || Math.abs(pattern.angleDegrees)>360)return null;
-    }else if(!(pattern.spacing>0 && pattern.spacing<=10000))return null;
-    const largest=Math.max(...raw.map(Math.abs));
-    if(!largest)return null;
-    const direction=raw.map(value=>value/largest);
-    const length=Math.hypot(...direction);
-    let profile=feature;
-    if(feature.shape==='polygon'){
-      const contours=feature.curves?.map(curve=>sketchCurveRing(curve)) ?? feature.contours ?? [feature.points];
-      profile={...feature,contours,closedContours:contours.map(()=>true)};
-    }
-    const geometry=featurePreviewGeometry({feature:profile,stage:'extrude',part});
-    if(!geometry)return null;
-    if(circular){
-      geometry.pattern=circularPatternGuide(geometry,feature,part,pattern,direction.map(v=>v/length));
-      return geometry;
-    }
-    const coefficients=sketchAxes(feature).map(axis=>sceneDot(axis,direction)*pattern.spacing/length);
-    const step=[0,1,2].map(i=>geometry.axes.reduce((sum,axis,j)=>sum+axis[i]*coefficients[j],0));
-    return {...geometry,pattern:{step,count:pattern.count}};
-  }
-  const localAxes=sketchAxes(feature);
-  if(!localAxes || !['sketch','extrude'].includes(stage))return null;
-  const {shape,u,v,offset,width}=feature;
-  const height=shape==='circle'?width:feature.height;
-  const ends=stage==='extrude' ? extrusionEnds(feature) : [offset,offset];
-  const polygon=shape==='polygon';
-  if(!Number.isFinite(offset) || !ends || !ends.every(Number.isFinite))return null;
-  const extruded=stage==='extrude';
-  let loops, closed;
-  const activeContour=feature.activeContour ?? 0;
-  if(polygon){
-    loops=feature.contours ?? [feature.points];
-    closed=feature.closedContours ?? [!!feature.closed];
-    if(!Array.isArray(loops) || !loops.length || loops.length>32 ||
-       !Number.isInteger(activeContour) || activeContour<0 || activeContour>=loops.length ||
-       !Array.isArray(closed) || closed.length!==loops.length ||
-       loops.some((loop,i)=>!Array.isArray(loop) || loop.length>(feature.curves ? 8192 : 256) ||
-         loop.some(p=>!Array.isArray(p) || p.length!==2 || !p.every(Number.isFinite)) ||
-         (stage==='extrude' && (!closed[i] || loop.length<3))) ||
-       loops.reduce((n,loop)=>n+loop.length,0)>(feature.curves ? 8192 : 1024))return null;
-  }else{
-    if(!['rectangle','circle'].includes(shape) || ![u,v,width,height].every(Number.isFinite) ||
-       width<=0 || height<=0)return null;
-    closed=[true];
-    loops=[shape==='circle' ? Array.from({length:96},(_,i)=>
-      [u+Math.cos(i*Math.PI/48)*width/2,v+Math.sin(i*Math.PI/48)*height/2]) :
-      [[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>[u+x*width/2,v+y*height/2])];
-  }
-
-  let origin=feature.frame?.origin || [0,0,0], axes=localAxes;
-  if(part){
-    origin=part.cadOrigin;
-    if(!Array.isArray(origin) || origin.length!==3 || !origin.every(Number.isFinite))return null;
-    if(!Array.isArray(part.angles) || part.angles.length!==3 || !part.angles.every(Number.isFinite) ||
-       !Array.isArray(part.scale) || part.scale.length!==3 || !part.scale.every(value=>Number.isFinite(value) && value>0))return null;
-    const basis=rotationBasis(part.angles);
-    const scale=part.scale.map((value,i)=>value/100*(part.mirrored?.[i]?-1:1));
-    const vector=v=>basis.map(row=>sceneDot(row,v.map((value,i)=>value*scale[i])));
-    axes=axes.map(vector);
-    if(feature.frame)origin=vector(feature.frame.origin).map((value,i)=>value+part.cadOrigin[i]);
-  }
-  const point=(u,v,n)=>origin.map((value,i)=>value+axes[0][i]*u+axes[1][i]*v+axes[2][i]*n);
-  const atPlane=p=>point(p[0],p[1],offset);
-  const rings=loops.map((loop,i)=>{
-    const base=extruded ? loop.map(([u,v])=>point(u,v,ends[0])) : loop.map(atPlane);
-    const uvHandles=feature.handles?.[i] ?? loop;
-    return {base,top:extruded ? loop.map(([u,v])=>point(u,v,ends[1])) : null,
-      handles:uvHandles===loop ? base : uvHandles.map(atPlane),uvHandles,uv:loop,
-      curve:feature.curves?.[i],closed:closed[i]};
-  });
-  if(extruded && !part){
-    const vertices=rings.flatMap(ring=>ring.base.concat(ring.top));
-    const lift=Math.max(0,-Math.min(...vertices.map(p=>p[2])));
-    for(const vertex of vertices)vertex[2]+=lift;
-  }
-  return {rings,ends,activeContour,center:polygon ? point(0,0,offset) : point(u,v,offset),axes,
-    planeOrigin:point(0,0,offset),polygon,selected:feature.selected,atPlane,pendingUV:feature.pendingPoint,
-    toolPicks:feature.toolPicks ?? [],profile:polygon ? null : {shape,u,v,width,height},
-    distancePicks:feature.distancePicks ?? [],distancePicking:!!feature.distancePicking,
-    anglePicks:feature.anglePicks ?? [],anglePicking:!!feature.anglePicking,
-    constraints:feature.constraints ?? [],gridStep:feature.gridStep ?? 0,
-    drawingCurve:feature.drawingCurve,linePaused:!!feature.linePaused,pending:feature.pendingPoint && atPlane(feature.pendingPoint)};
-}
-
-function pickSketchHandle(shape,project,x,y,includeRadius=true,selected=null){
-  let hit=null,radius=9;
-  for(const [contour,ring] of shape.rings.entries()){
-    for(const [index,point] of ring.handles.entries()){
-      if(!includeRadius && ring.curve?.kind==='circle' && index>0)break;
-      const [px,py]=project(point), distance=Math.hypot(x-px,y-py);
-      const samePoint=contour===selected?.contour && index===selected.vertex;
-      const previousSelected=hit && hit.contour===selected?.contour && hit.index===selected.vertex;
-      if(distance<radius || (hit && distance===radius && !samePoint && (previousSelected || contour===shape.activeContour))){
-        hit={contour,index};
-        radius=distance;
-      }
-    }
-  }
-  return hit;
-}
-
-// Use the original sketch sides for picking. A tessellated arc has many chords,
-// none of which is a selectable straight segment.
-function pickSketchSegment(shape,project,x,y){
-  let nearest=null, best=8*8;
-  shape.rings.forEach((ring,contour)=>{
-    if(ring.curve?.kind==='circle')return;
-    const points=ring.handles.map(project);
-    const count=points.length-(ring.closed ? 0 : 1);
-    for(let vertex=0;vertex<count;vertex++){
-      if(ring.curve?.bulges?.[vertex])continue;
-      const a=points[vertex], b=points[(vertex+1)%points.length];
-      const dx=b[0]-a[0], dy=b[1]-a[1], length2=dx*dx+dy*dy;
-      if(length2<1)continue;
-      const t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/length2));
-      const distance=(x-a[0]-t*dx)**2+(y-a[1]-t*dy)**2;
-      if(distance<best){best=distance;nearest={contour,vertex};}
-    }
-  });
-  return nearest;
-}
-
-function sketchAngleText(degrees){
-  const hundredths=Math.round(Math.abs(degrees)*360000);
-  const whole=Math.floor(hundredths/360000), minutes=Math.floor(hundredths/6000)%60;
-  const seconds=(hundredths%6000)/100;
-  return whole+'°'+(minutes || seconds ? minutes+'′' : '')+(seconds ? eskdNumber.format(seconds)+'″' : '');
-}
-
-function sketchAnnotations(shape,project,dimension=eskdDimension){
-  const marks=[], dimensions=[], labelCells=new Map(), seen=new Set();
-  const screen=p=>project(shape.atPlane(p)).slice(0,2);
-  const mark=path=>marks.push({path,color:'#9ae6bd',width:1.75});
-  function labelBounds({label:[x,y],text,angle=0}){
-    const halfWidth=4+3.75*text.length, halfHeight=8;
-    const c=Math.abs(Math.cos(angle)), s=Math.abs(Math.sin(angle));
-    const dx=c*halfWidth+s*halfHeight, dy=s*halfWidth+c*halfHeight;
-    return [x-dx,y-dy,x+dx,y+dy];
-  }
-  // Keep placement local even when a sketch contains hundreds of constraints.
-  function cells([left,top,right,bottom]){
-    const keys=[];
-    const x0=Math.floor(left/64), y0=Math.floor(top/64);
-    const cols=Math.floor(right/64)-x0+1, rows=Math.floor(bottom/64)-y0+1;
-    for(let col=0;col<cols;col++)
-      for(let row=0;row<rows;row++)keys.push((x0+col)+','+(y0+row));
-    return keys;
-  }
-  function overlap(box,keys){
-    const neighbors=new Set(keys.flatMap(key=>labelCells.get(key) ?? []));
-    let area=0;
-    for(const [l,t,r,b] of neighbors){
-      area+=Math.max(0,Math.min(box[2],r)-Math.max(box[0],l))*Math.max(0,Math.min(box[3],b)-Math.max(box[1],t));
-    }
-    return area;
-  }
-  function add(a,b,value,{origins=[a,b],offset=0,prefix='',radial=false,edit}={}){
-    if(!Number.isFinite(value) || !value || ![a,b,...origins].every(p=>p.every(Number.isFinite)))return;
-    const aligned=edit?.kind==='pointDistance';
-    const ends=[a,b].map(point=>JSON.stringify(point)).sort();
-    const key=JSON.stringify([ends,Math.abs(value),prefix,radial,aligned]);
-    if(seen.has(key))return;
-    const start=screen(a), end=screen(b), extensions=origins.map(screen);
-    let across;
-    if(aligned){
-      const du=b[0]-a[0], dv=b[1]-a[1], length=Math.hypot(du,dv);
-      const dx=end[0]-start[0], dy=end[1]-start[1], screenLength=Math.hypot(dx,dy);
-      if(!length || screenLength<1)return;
-      // Project the sketch-plane perpendicular, preserving the direction of
-      // the extension lines as the camera tilts relative to the sketch.
-      const probe=screen([a[0]-dv/length,a[1]+du/length]);
-      const vector=probe.map((value,i)=>value-start[i]);
-      const normal=(dx*vector[1]-dy*vector[0])/screenLength;
-      if(!Number.isFinite(normal) || Math.abs(normal)<.08*Math.hypot(...vector) || !normal)return;
-      across=vector.map(value=>value/normal);
-    }
-    const above=[0,18,36,54,72].map(delta=>offset+Math.sign(offset)*delta);
-    const levels=offset ? above.concat(above.map(n=>-n)) : [0];
-    let best=null, bestArea=Infinity;
-    for(const level of levels){
-      const shift=point=>point.map((value,i)=>value+level*across[i]);
-      const annotation=across
-        ? dimension(shift(start),shift(end),value,{extensions,prefix,radial})
-        : dimension(start,end,value,{extensions,offset:level,prefix,radial});
-      if(!annotation)return;
-      if(aligned && annotation.lines){
-        // The two extension lines precede the dimension line in ESKD output.
-        annotation.hitLines=annotation.lines.slice(2,3);
-      }
-      const box=labelBounds(annotation), keys=cells(box), area=overlap(box,keys);
-      if(area<bestArea){best={annotation,box,keys};bestArea=area;}
-      if(area===0)break;
-    }
-    for(const key of best.keys){
-      if(!labelCells.has(key))labelCells.set(key,[]);
-      labelCells.get(key).push(best.box);
-    }
-    dimensions.push({...best.annotation,edit});
-    seen.add(key);
-  }
-  function diameter([u,v],r,edit){
-    const axes=[[[u-r,v],[u+r,v]],[[u,v-r],[u,v+r]]];
-    const length=([a,b])=>{
-      const [x0,y0]=screen(a), [x1,y1]=screen(b);
-      return Math.hypot(x1-x0,y1-y0);
-    };
-    const [a,b]=length(axes[0])>=length(axes[1]) ? axes[0] : axes[1];
-    add(a,b,2*r,{prefix:'⌀',edit});
-  }
-  function outward(a,b,inside){
-    const [x0,y0]=screen(a),[x1,y1]=screen(b),[x,y]=screen(inside);
-    return (x1-x0)*(y-y0)-(y1-y0)*(x-x0)>0 ? -1 : 1;
-  }
-  function angular(c,index){
-    const curves=shape.rings.map(ring=>ring.curve);
-    if(typeof sketchAngleGeometry !== 'function')return;
-    const geometry=sketchAngleGeometry(curves,{contour:c.contour,vertex:c.vertex},
-      {contour:c.otherContour,vertex:c.otherVertex});
-    if(!geometry)return;
-    const {a,b,c:p,d}=geometry, u=[b[0]-a[0],b[1]-a[1]], v=[d[0]-p[0],d[1]-p[1]];
-    const lengths=[Math.hypot(...u),Math.hypot(...v)];
-    if(lengths.some(length=>!Number.isFinite(length)||length===0))return;
-    const unit=u.map(x=>x/lengths[0]), unit2=v.map(x=>x/lengths[1]);
-    const cross=unit[0]*unit2[1]-unit[1]*unit2[0];
-    if(!cross)return;
-    const t=((p[0]-a[0])*unit2[1]-(p[1]-a[1])*unit2[0])/cross;
-    const center=[a[0]+unit[0]*t,a[1]+unit[1]*t];
-    const centerScreen=screen(center), probe=screen([center[0]+unit[0],center[1]+unit[1]]);
-    const scale=Math.hypot(probe[0]-centerScreen[0],probe[1]-centerScreen[1]);
-    if(!Number.isFinite(scale)||scale<1e-5)return;
-    const radius=36/scale, start=Math.atan2(unit[1],unit[0]);
-    const sweep=Math.atan2(cross,unit[0]*unit2[0]+unit[1]*unit2[1]);
-    const count=Math.max(8,Math.ceil(Math.abs(sweep)/(Math.PI/36)));
-    const points=Array.from({length:count+1},(_,i)=>{
-      const angle=start+sweep*i/count;
-      return screen([center[0]+radius*Math.cos(angle),center[1]+radius*Math.sin(angle)]);
-    });
-    if(points.some(point=>!point.every(Number.isFinite)))return;
-    const lines=points.slice(1).map((point,i)=>[points[i],point]);
-    const hitLines=lines.slice();
-    // Reach the source segment even when its intersection with the other line is virtual.
-    for(const [point,first,last] of [[points[0],a,b],[points[count],p,d]]){
-      const dx=point[0]-centerScreen[0],dy=point[1]-centerScreen[1],len=Math.hypot(dx,dy);
-      if(len<=1)continue;
-      const along=q=>{
-        const pt=screen(q);
-        return ((pt[0]-centerScreen[0])*dx+(pt[1]-centerScreen[1])*dy)/len;
-      };
-      const near=along(first),far=along(last);
-      const anchor=Math.min(far,Math.max(near,len));
-      const end=len+(anchor>len ? -4 : 4);
-      const at=r=>[centerScreen[0]+r*dx/len,centerScreen[1]+r*dy/len];
-      lines.push([at(anchor),at(end)]);
-    }
-    const arcLength=hitLines.reduce((sum,[a,b])=>sum+Math.hypot(b[0]-a[0],b[1]-a[1]),0);
-    const outsideArrows=arcLength<20;
-    function arrow(tip,next){
-      const dx=next[0]-tip[0],dy=next[1]-tip[1],len=Math.hypot(dx,dy)||1;
-      const direction=outsideArrows?-1:1, x=direction*dx/len,y=direction*dy/len;
-      if(outsideArrows)lines.push([tip,[tip[0]+x*12,tip[1]+y*12]]);
-      return [tip,[tip[0]+x*8-y*1.6,tip[1]+y*8+x*1.6],[tip[0]+x*8+y*1.6,tip[1]+y*8-x*1.6]];
-    }
-    const arrows=[arrow(points[0],points[1]),arrow(points[count],points[count-1])];
-    const mid=Math.floor(count/2), midpoint=points[mid], tangent=[points[mid+1][0]-points[mid-1][0],points[mid+1][1]-points[mid-1][1]];
-    let angle=Math.atan2(tangent[1],tangent[0]);
-    if(angle>Math.PI/2)angle-=Math.PI;
-    if(angle<=-Math.PI/2)angle+=Math.PI;
-    const dx=midpoint[0]-centerScreen[0],dy=midpoint[1]-centerScreen[1],len=Math.hypot(dx,dy)||1;
-    const text=sketchAngleText(c.value), textWidth=Math.max(9,Array.from(text).length*7.5);
-    // Below the horizontal axis the text belongs on the concave side.
-    const side=dy>0 ? -1 : 1;
-    let label=[midpoint[0]+side*dx/len*10,midpoint[1]+side*dy/len*10];
-    // A short arc or the steep hatched region uses a horizontal shelf.
-    if(arcLength<textWidth+22 || Math.abs(angle)>Math.PI/3){
-      const direction=dx<0?-1:1;
-      const elbow=[midpoint[0]+direction*9,midpoint[1]-9];
-      const end=[elbow[0]+direction*(textWidth+4),elbow[1]];
-      lines.push([midpoint,elbow],[elbow,end]);
-      label=[(elbow[0]+end[0])/2,elbow[1]-9];
-      angle=0;
-    }
-    const annotation={lines,hitLines,arrows,label,angle,text,edit:{kind:'angle',index}};
-    dimensions.push(annotation);
-  }
-  const selected=c=>c.contour===shape.activeContour && c.vertex===shape.selected;
-  const handlesFor=ring=>ring?.curve ? sketchCurveHandles(ring.curve) : ring?.uvHandles;
-  const distanceAnchor=(ring,vertex)=>ring?.curve?.kind==='circle'
-    ? (vertex===0 ? ring.curve.center : null) : handlesFor(ring)?.[vertex];
-  const ordered=[...shape.constraints.entries()].sort(([,a],[,b])=>Number(selected(b))-Number(selected(a)));
-  for(const [index,c] of ordered){
-    if(c.kind==='angle'){angular(c,index);continue;}
-    const ring=shape.rings[c.contour];
-    if(c.kind==='pointDistance'){
-      const a=distanceAnchor(ring,c.vertex), b=distanceAnchor(shape.rings[c.otherContour],c.otherVertex);
-      if(a && b && c.value>0)add(a,b,c.value,{offset:-26,edit:{kind:'pointDistance',index}});
-      continue;
-    }
-    const edit={kind:'constraint',index};
-    const handles=handlesFor(ring);
-    const a=handles?.[c.vertex];
-    if(!a)continue;
-    if(c.kind==='fixed'){
-      if(selected(c)){
-        const [x,y]=screen(a);
-        mark('M'+(x-6)+' '+(y-6)+'h12v12h-12Z');
-      }
-      const [u,v]=c.value;
-      const origin=[0,0], horizontal=[u,0], vertical=[0,v];
-      add(origin,horizontal,u,{origins:[origin,a],offset:24*outward(origin,horizontal,a),edit:{...edit,axis:0}});
-      add(origin,vertical,v,{origins:[origin,a],offset:24*outward(origin,vertical,a),edit:{...edit,axis:1}});
-      continue;
-    }
-    const next=c.vertex+1;
-    const b=handles[next] ?? (ring.closed ? handles[0] : null);
-    if(!b)continue;
-    if(c.kind==='distanceU' || c.kind==='distanceV'){
-      const alongU=c.kind==='distanceU';
-      const projected=alongU ? [b[0],a[1]] : [a[0],b[1]];
-      add(a,projected,c.value,{origins:[a,b],offset:26*outward(a,projected,b),edit});
-    }else if(selected(c) && (c.kind==='horizontal' || c.kind==='vertical')){
-      const [x,y]=screen(a.map((value,i)=>(value+b[i])/2));
-      mark(c.kind==='horizontal' ? 'M'+(x-6)+' '+(y-7)+'h12' : 'M'+(x+7)+' '+(y-6)+'v12');
-    }
-  }
-  if(shape.profile?.shape==='rectangle'){
-    const {u,v,width,height}=shape.profile;
-    const a=[u-width/2,v-height/2], b=[u+width/2,v-height/2], c=[u-width/2,v+height/2];
-    add(a,b,width,{offset:24*outward(a,b,[u,v]),edit:{kind:'width'}});
-    add(a,c,height,{offset:24*outward(a,c,[u,v]),edit:{kind:'height'}});
-  }else if(shape.profile?.shape==='circle'){
-    diameter([shape.profile.u,shape.profile.v],shape.profile.width/2,{kind:'width'});
-  }else if(!shape.drawingCurve){
-    const ring=shape.rings[shape.activeContour], curve=ring?.curve;
-    if(curve?.kind==='circle')diameter(curve.center,curve.radius,{kind:'diameter',contour:shape.activeContour});
-    if(curve?.kind==='path')for(const [i,bulge] of (curve.bulges ?? []).entries()){
-      if(!bulge || (!ring.closed && i===curve.points.length-1))continue;
-      const start=curve.points[i], end=curve.points[(i+1)%curve.points.length];
-      const dx=end[0]-start[0], dy=end[1]-start[1], h=(1/bulge-bulge)/4;
-      const center=[start[0]+dx/2-dy*h,start[1]+dy/2+dx*h];
-      const angle=2*Math.atan(bulge), cos=Math.cos(angle), sin=Math.sin(angle);
-      const rx=start[0]-center[0], ry=start[1]-center[1];
-      const mid=[center[0]+rx*cos-ry*sin,center[1]+rx*sin+ry*cos];
-      add(center,mid,Math.hypot(rx,ry),{prefix:'R',radial:true,edit:{kind:'radius',contour:shape.activeContour,vertex:i}});
-    }
-  }
-  return {marks,dimensions};
-}
-
-function featurePreviewPaths(geometry,project){
-  if(geometry.pattern?.outlines){
-    const {centers,outlines,bases,orbit,axis}=geometry.pattern;
-    const xy=p=>project(p).slice(0,2).map(v=>v.toFixed(2)).join(' ');
-    const path=points=>'M'+points.map(xy).join('L');
-    return [{path:path(axis)+path(orbit)+centers.map(p=>'M'+xy(p)+'h-2h4').join(''),color:'#80d9ff',width:1.5},
-      {path:outlines.map(points=>path(points)+'Z').join(''),color:'#ffd382',outline:'#162b43',width:2},
-      {path:bases.map((base,i)=>path(base)+'Z'+patternSides(base,outlines[i],xy)).join(''),color:'#80d9ff',width:1.5}];
-  }
-  if(geometry.pattern)return linearPatternPaths(geometry,project);
-  const xy=point=>project(point).slice(0,2).map(p=>p.toFixed(2)).join(' ');
-  const pathFor=(vertices,closed)=>'M'+vertices.map(xy).join('L')+(closed?'Z':'');
-  const outline='#162b43', paths=[];
-  const {rings,activeContour}=geometry, multi=rings.length>1, extruding=!!rings[0].top;
-  if(multi){
-    const region=rings.filter(r=>r.closed && r.base.length>=3).map(r=>pathFor(r.base,true)).join('');
-    if(region)paths.push({path:region,color:'#ffd382',width:0,fill:.14,fillRule:'evenodd'});
-  }
-  for(const [i,ring] of rings.entries()){
-    if(ring.base.length<2)continue;
-    const active=extruding || i===activeContour;
-    paths.push({path:pathFor(ring.base,ring.closed),color:active?'#ffd382':'#a9ccdb',outline,
-      width:active?2:1.5,fill:!multi && ring.closed ? .14 : 0});
-    if(ring.top){
-      const curved=ring.curve?.kind==='circle' || ring.curve?.bulges?.some(Boolean);
-      const step=curved ? Math.max(1,Math.floor(ring.base.length/8)) : geometry.polygon ? 1 : ring.base.length/4;
-      const lines=ring.base.flatMap((p,j)=>j%step ? [] : ['M'+xy(p)+'L'+xy(ring.top[j])]);
-      paths.push({path:lines.join(''),color:'#80d9ff',outline,width:1.75});
-      paths.push({path:pathFor(ring.top,true),color:'#a9edff',outline,width:2.5});
-    }
-  }
-  if(extruding)return paths;
-  if(geometry.polygon){
-    const origin=geometry.planeOrigin;
-    const cross=geometry.axes.slice(0,2).map(axis=>{
-      const end=origin.map((v,i)=>v+axis[i]*6);
-      return 'M'+xy(origin)+'L'+xy(end);
-    }).join('');
-    paths.push({path:cross,color:'#98b2bd',outline,width:1.5});
-    const anchors=geometry.toolPicks.map(geometry.atPlane);
-    if(geometry.pending)anchors.push(geometry.pending);
-    if(anchors.length===2)paths.push({path:pathFor(anchors,false),color:'#a9ccdb',outline,width:1});
-    for(const anchor of anchors){
-      const [x,y]=project(anchor);
-      paths.push({path:'M'+(x-6)+' '+y+'h12M'+x+' '+(y-6)+'v12',color:'#ffab47',outline,width:2});
-    }
-    const markers=new Map();
-    for(const [i,ring] of rings.entries())for(const [index,vertex] of ring.handles.entries()){
-      if(geometry.distancePicking && ring.curve?.kind==='circle' && index>0)continue;
-      const [x,y]=project(vertex);
-      const active=i===activeContour, selected=active && index===geometry.selected;
-      const radius=selected ? 5 : active ? 3.5 : 2.5;
-      const color=selected?'#ffab47':!active?'#a9ccdb':index===0?'#9ae6bd':'#ffe6b5';
-      const path='M'+(x-radius)+' '+y+'l'+radius+' '+(-radius)+'l'+radius+' '+radius+'l'+(-radius)+' '+radius+'Z';
-      if(!markers.has(color))markers.set(color,[]);
-      markers.get(color).push(path);
-    }
-    for(const [color,group] of markers)paths.push({path:group.join(''),color,outline,width:1.5,fill:1});
-  }else{
-    const [x,y]=project(geometry.center);
-    const cross='M'+(x-5)+' '+y+'L'+(x+5)+' '+y+'M'+x+' '+(y-5)+'L'+x+' '+(y+5);
-    paths.push({path:cross,color:'#fff3cb',outline,width:2});
-  }
-  return paths;
-}
-
-function circularPatternGuide(geometry,feature,part,pattern,axis){
-  const {axisOrigin,angleDegrees,count}=pattern;
-  const plane=sketchAxes(feature), [base,top]=geometry.ends;
-  const origin=feature.frame?.origin ?? [0,0,0];
-  const rims=geometry.rings.map(ring=>ring.uv.map(([u,v])=>
-    plane[0].map((x,i)=>origin[i]+x*u+plane[1][i]*v+plane[2][i]*top)));
-  const points=rims.flat();
-  const center=points.reduce((sum,p)=>sum.map((v,i)=>v+p[i]/points.length),[0,0,0]);
-  // Rotate in construction space first so a scaled or mirrored part keeps
-  // the same sweep as the rebuilt solid. Cache the guide between camera moves.
-  const basis=rotationBasis(part.angles);
-  const scale=part.scale.map((v,i)=>v/100*(part.mirrored?.[i]?-1:1));
-  const world=p=>basis.map((row,i)=>part.cadOrigin[i]+row.reduce((s,x,j)=>s+x*scale[j]*p[j],0));
-  function orbitPoint(p){
-    const r=subtractSceneVectors(p,axisOrigin), along=sceneDot(r,axis);
-    const foot=axisOrigin.map((v,i)=>v+axis[i]*along);
-    const radial=subtractSceneVectors(p,foot), tangent=sceneCross(axis,radial);
-    return (cos,sin)=>world(foot.map((v,i)=>v+radial[i]*cos+tangent[i]*sin));
-  }
-  const sweep=angleDegrees*Math.PI/180, closed=Math.abs(angleDegrees)===360;
-  const step=sweep/(closed ? count : count-1);
-  const ringOrbits=rims.map(rim=>rim.map(orbitPoint)), centerOrbit=orbitPoint(center);
-  const baseOrbits=rims.map(rim=>rim.map(p=>orbitPoint(p.map((v,i)=>v+plane[2][i]*(base-top)))));
-  const stride=Math.max(1,Math.ceil(points.length*count/8192)), centers=[], outlines=[], bases=[];
-  for(let i=0;i<count;i++){
-    const cos=Math.cos(i*step), sin=Math.sin(i*step);
-    centers.push(centerOrbit(cos,sin));
-    if(i%stride===0 || i===count-1){
-      for(const rim of ringOrbits)outlines.push(rim.map(at=>at(cos,sin)));
-      for(const rim of baseOrbits)bases.push(rim.map(at=>at(cos,sin)));
-    }
-  }
-  const segments=Math.max(1,Math.ceil(Math.abs(angleDegrees)/5));
-  const orbit=Array.from({length:segments+1},(_,i)=>centerOrbit(Math.cos(i*sweep/segments),Math.sin(i*sweep/segments)));
-  const along=sceneDot(subtractSceneVectors(center,axisOrigin),axis);
-  const axisLine=[-4,4].map(d=>world(axisOrigin.map((v,i)=>v+(along+d)*axis[i])));
-  return {outlines,bases,centers,orbit,axis:axisLine};
-}
-
-function patternSides(base,top,xy){
-  const count=Math.min(4,base.length);
-  return Array.from({length:count},(_,i)=>{
-    const j=Math.floor(i*base.length/count);
-    return 'M'+xy(base[j])+'L'+xy(top[j]);
-  }).join('');
-}
-
-function linearPatternPaths({rings,pattern},project){
-  // Orthographic projection gives every instance the same screen-space offset.
-  const outlines=rings.map(ring=>ring.top.map(p=>project(p).slice(0,2)));
-  const bases=rings.map(ring=>ring.base.map(p=>project(p).slice(0,2)));
-  const first=rings[0].top[0], a=project(first);
-  const b=project(first.map((value,i)=>value+pattern.step[i]));
-  const dx=b[0]-a[0], dy=b[1]-a[1];
-  const vertices=outlines.flat(), n=vertices.length;
-  const center=vertices.reduce(([x,y],p)=>[x+p[0]/n,y+p[1]/n],[0,0]);
-  const xy=(p,i)=>(p[0]+i*dx).toFixed(2)+' '+(p[1]+i*dy).toFixed(2);
-  const paths=[], markers=[], depth=[];
-  // Keep the guide responsive for large profiles. Mark every center, and
-  // distribute the detailed outlines across the run, including both ends.
-  const stride=Math.max(1,Math.ceil(n*pattern.count/8192));
-  for(let i=0;i<pattern.count;i++){
-    markers.push('M'+xy(center,i)+'h-2h4');
-    if(i%stride && i!==pattern.count-1)continue;
-    for(const [j,outline] of outlines.entries()){
-      const at=p=>xy(p,i);
-      paths.push('M'+outline.map(at).join('L')+'Z');
-      depth.push('M'+bases[j].map(at).join('L')+'Z'+patternSides(bases[j],outline,at));
-    }
-  }
-  return [{path:'M'+xy(center,0)+'L'+xy(center,pattern.count-1)+markers.join(''),color:'#80d9ff',width:1.5},
-    {path:paths.join(''),color:'#ffd382',outline:'#162b43',width:2},
-    {path:depth.join(''),color:'#80d9ff',width:1.5}];
-}
-
-// Project the local sketch lattice, even on a translated or mirrored construction plane.
-function sketchGridPath(geometry,project,width,height){
-  const step=geometry.gridStep;
-  if(!(step>0 && Number.isFinite(step)))return null;
-  const origin=project(geometry.atPlane([0,0])), u=project(geometry.atPlane([1,0])), v=project(geometry.atPlane([0,1]));
-  const ux=u[0]-origin[0], uy=u[1]-origin[1], vx=v[0]-origin[0], vy=v[1]-origin[1];
-  const det=ux*vy-uy*vx;
-  const pixels=Math.abs(det)/Math.max(Math.hypot(ux,uy),Math.hypot(vx,vy));
-  if(!Number.isFinite(pixels) || pixels<.001)return null;
-  let spacing=step;
-  while(spacing*pixels<10)spacing*=5;
-  const corners=[[0,0],[width,0],[width,height],[0,height]].map(([x,y])=>{
-    x-=origin[0];y-=origin[1];
-    return [(x*vy-y*vx)/det,(y*ux-x*uy)/det];
-  });
-  const bounds=[0,1].map(axis=>[Math.max(-10000,Math.min(...corners.map(p=>p[axis]))),
-    Math.min(10000,Math.max(...corners.map(p=>p[axis])))]);
-  const xy=(x,y)=>(origin[0]+x*ux+y*vx).toFixed(2)+' '+(origin[1]+x*uy+y*vy).toFixed(2);
-  const lines=[];
-  for(const axis of [0,1]){
-    const [lo,hi]=bounds[axis], [a,b]=bounds[1-axis];
-    for(let i=Math.ceil(lo/spacing);i<=Math.floor(hi/spacing);i++){
-      const n=i*spacing;
-      lines.push(axis===0?'M'+xy(n,a)+'L'+xy(n,b):'M'+xy(a,n)+'L'+xy(b,n));
-    }
-  }
-  return lines.length ? {path:lines.join(''),color:'rgba(134,182,193,0.30)',width:1} : null;
-}
-
-function sketchGuidePath(geometry,cursor,project){
-  const ring=geometry.rings[geometry.activeContour], via=geometry.pendingUV;
-  let points;
-  if(geometry.drawingCurve==='rectangle' || geometry.drawingCurve==='slot'){
-    const picks=geometry.toolPicks;
-    if(!picks.length)return null;
-    if(geometry.drawingCurve==='slot' && picks.length===1)points=[picks[0],cursor];
-    else{
-      const curve=sketchToolContour(geometry.drawingCurve,picks,cursor);
-      if(!curve)return null;
-      points=sketchCurveRing(curve);
-      if(!points.length)return null;
-      points.push(points[0]);
-    }
-  }else if(geometry.drawingCurve==='circle'){
-    if(!via)return null;
-    const radius=Math.hypot(cursor[0]-via[0],cursor[1]-via[1]);
-    points=sketchCurveRing({kind:'circle',center:via,radius});
-    if(!points.length)return null;
-    points.push(points[0]);
-  }else{
-    const start=ring.uvHandles.at(-1);
-    if(!start || ring.closed)return null;
-    const bulge=via && sketchArcBulge(start,via,cursor);
-    points=bulge ? sketchCurveRing({kind:'path',points:[start,cursor],bulges:[bulge,0]},false) : [start,cursor];
-  }
-  if(points.length<2)return null;
-  const path='M'+points.map(p=>project(geometry.atPlane(p)).slice(0,2).map(n=>n.toFixed(2)).join(' ')).join('L');
-  return {path,color:'#fff0af',outline:'#334453',width:1.5};
-}
-
-function featurePreviewPick(geometry,position,direction){
-  const [u,v]=geometry.axes;
-  const normal=sceneCross(u,v);
-  const denominator=sceneDot(normal,direction);
-  if(Math.abs(denominator)<=Math.hypot(...normal)*.08)return null;
-  const fromPlane=subtractSceneVectors(position,geometry.planeOrigin);
-  const t=-sceneDot(normal,fromPlane)/denominator;
-  const hit=fromPlane.map((value,i)=>value+t*direction[i]);
-  // Nonuniform scale can skew the two world-space axes of an oblique sketch.
-  const uu=sceneDot(u,u), uv=sceneDot(u,v), vv=sceneDot(v,v), det=uu*vv-uv*uv;
-  const hu=sceneDot(hit,u), hv=sceneDot(hit,v);
-  const center=[(hu*vv-hv*uv)/det,(hv*uu-hu*uv)/det];
-  return center.every(value=>Number.isFinite(value) && Math.abs(value)<=10_000) ? center : null;
-}
-
-const eskdNumber=new Intl.NumberFormat('ru-RU',{useGrouping:false,maximumSignificantDigits:10});
-
-// Coordinates and arrow sizes are logical screen pixels. The number always
-// comes from the model in mm, independent of foreshortening and camera zoom.
-function eskdDimension(start,end,value,{extensions=[start,end],offset=0,prefix='',radial=false}={}){
-  if(!Number.isFinite(value) || !start || !end)return null;
-  const dx=end[0]-start[0], dy=end[1]-start[1], length=Math.hypot(dx,dy);
-  if(!Number.isFinite(length) || length<1)return null;
-  const ux=dx/length, uy=dy/length;
-  const shift=(p,along,across=0)=>[p[0]+ux*along-uy*across,p[1]+uy*along+ux*across];
-  const a=shift(start,0,offset), b=shift(end,0,offset);
-  const text=prefix+eskdNumber.format(Math.abs(value));
-  const textWidth=Math.max(9,Array.from(text).length*7.5);
-  const lines=[], arrows=[];
-  for(const [index,tip] of [a,b].entries()){
-    const origin=extensions[index];
-    if(!origin)continue;
-    const ex=tip[0]-origin[0], ey=tip[1]-origin[1], span=Math.hypot(ex,ey);
-    if(span<1)continue;
-    lines.push([[origin[0],origin[1]],[tip[0]+4*ex/span,tip[1]+4*ey/span]]);
-  }
-  const outside=length<(radial ? 12 : 21), sign=outside ? -1 : 1;
-  const arrow=(tip,side)=>[tip,shift(tip,side*8,1.6),shift(tip,side*8,-1.6)];
-  if(!radial)arrows.push(arrow(a,sign));
-  arrows.push(arrow(b,-sign));
-  const reading=ux< -1e-8 || Math.abs(ux)<=1e-8 && uy>0 ? -1 : 1;
-  let angle=Math.atan2(reading*uy,reading*ux);
-  const lengthen=outside ? 13 : 0;
-  let before=radial ? 0 : lengthen, after=lengthen;
-  let at=prefix==='⌀' ? length*.62 : length/2;
-  const shelf=angle>Math.PI/3 && angle<Math.PI/2-1e-8;
-  if(!shelf && length<textWidth+(radial ? 12 : 22)){
-    const direction=radial ? 1 : reading;
-    const extra=lengthen+textWidth+6;
-    if(direction>0){at=length+extra-textWidth/2;after=extra;}
-    else{at=-extra+textWidth/2;before=extra;}
-  }
-  lines.push([shift(a,-before),shift(b,after)]);
-  let label=shift(a,at,-reading*9);
-  // GOST 2.307-2011, fig. 32–33: a near-vertical downhill line takes
-  // a horizontal leader. A genuinely vertical number reads bottom to top.
-  if(shelf){
-    const from=shift(a,length/2), elbow=[from[0]+7,from[1]-7];
-    lines.push([from,elbow],[elbow,[elbow[0]+textWidth+3,elbow[1]]]);
-    label=[elbow[0]+(textWidth+3)/2,elbow[1]-9];
-    angle=0;
-  }
-  return {lines,arrows,label,angle,text};
-}
-
-// Pick a silhouette edge of the bounding box for each true world-axis size.
-function sceneDimensions(bounds,project,width,height){
-  if(!bounds || bounds.length!==2 || bounds.some(p=>p.length!==3 || !p.every(Number.isFinite)))return [];
-  const [lo,hi]=bounds;
-  if(lo.some((v,i)=>v>hi[i]))return [];
-  const center=project(lo.map((v,i)=>(v+hi[i])/2)), result=[];
-  for(const axis of [0,1,2]){
-    let best=null, bestScore=-Infinity;
-    for(let edge=0;edge<4;edge++){
-      const a=lo.slice(), b=lo.slice();
-      for(let j=1;j<=2;j++){
-        const k=(axis+j)%3;
-        a[k]=b[k]=edge & (1<<(j-1)) ? hi[k] : lo[k];
-      }
-      b[axis]=hi[axis];
-      const p=project(a), q=project(b), dx=q[0]-p[0], dy=q[1]-p[1], length=Math.hypot(dx,dy);
-      if(length<1)continue;
-      const mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];
-      const side=((mid[1]-center[1])*dx-(mid[0]-center[0])*dy)/length;
-      const dir=side<0 ? -1 : 1;
-      const dim=eskdDimension(p,q,hi[axis]-lo[axis],{offset:dir*26});
-      if(!dim)continue;
-      const [x,y]=dim.label;
-      const clip=Math.max(0,20-x,x-width+20,12-y,y-height+12);
-      const crowd=result.some(d=>Math.hypot(d.label[0]-x,d.label[1]-y)<28);
-      const score=Math.abs(side)+(axis===2 ? center[0]-mid[0] : mid[1]-center[1])*.06-clip*4-(crowd?80:0);
-      if(score>bestScore){best=dim;bestScore=score;}
-    }
-    if(best)result.push(best);
-  }
-  return result;
-}
-
-// A stable half-edge key unifies the two triangles incident to one segment.
-function physicalEdgeKey(topology,face,edge){
-  const corner=face*3+edge,twin=topology.twins[corner];
-  return twin>=0 ? 'edge:'+Math.min(corner,twin) : null;
-}
-// Resolve connected collinear creases and polygonal circular rims once per picked edge.
-function modelEdgeGroup(mesh,face,edge){
-  const {faces,xyz,topology}=mesh,corner=face*3+edge,twin=topology.twins[corner];
-  if(!(twin>=0))return null;
-  const root=Math.min(corner,twin);
-  if(!mesh.edgeGroupCache)mesh.edgeGroupCache=new Map();
-  if(mesh.edgeGroupCache.has(root))return mesh.edgeGroupCache.get(root);
-  if(!mesh.edgeVertexMap){
-    const map=new Map();
-    for(let i=0;i<faces.length;i++){
-      const j=topology.twins[i];if(j<0 || j<i)continue;
-      const a=3*Math.floor(i/3),b=3*Math.floor(j/3),n=topology.normals;
-      if(n[a]*n[b]+n[a+1]*n[b+1]+n[a+2]*n[b+2]>1-1e-8)continue;
-      for(const v of [faces[i],faces[i%3===2?i-2:i+1]]){
-        if(!map.has(v))map.set(v,[]);map.get(v).push(i);
-      }
-    }
-    mesh.edgeVertexMap=map;
-  }
-  const pair=c=>[faces[c],faces[c%3===2?c-2:c+1]];
-  const point=v=>[xyz[v*3],xyz[v*3+1],xyz[v*3+2]];
-  const norm=c=>{const i=3*Math.floor(c/3),n=topology.normals;return [n[i],n[i+1],n[i+2]];};
-  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-  const sub=(a,b)=>a.map((v,i)=>v-b[i]);
-  const n1=norm(root),n2=norm(topology.twins[root]),[v0,v1]=pair(root),origin=point(v0),direction=sub(point(v1),origin);
-  const dl=Math.hypot(...direction),lineTolerance=Math.max(1e-6,dl*1e-5);
-  function walk(accept){
-    const visited=new Set([root]),pending=[root];
-    while(pending.length){
-      const current=pending.pop();
-      for(const vertex of pair(current))for(const next of mesh.edgeVertexMap.get(vertex)||[]){
-        if(!visited.has(next) && accept(next)){visited.add(next);pending.push(next);}
-      }
-    }
-    return [...visited];
-  }
-  const line=walk(c=>{
-    const a=norm(c),b=norm(topology.twins[c]);
-    if(!((dot(a,n1)>1-1e-8 && dot(b,n2)>1-1e-8)||(dot(a,n2)>1-1e-8 && dot(b,n1)>1-1e-8)))return false;
-    return pair(c).every(v=>Math.hypot(...cross(sub(point(v),origin),direction))/dl<=lineTolerance);
-  });
-  let group=line;
-  // A cylindrical rim is a regular closed loop on a cap. Preview vertices
-  // may have been reflected without reversing the face winding.
-  const orientation=mesh.mirrored ? -1 : 1;
-  for(const cap of [n1,n2]){
-    const ring=walk(c=>dot(norm(c),cap)>1-1e-10 || dot(norm(topology.twins[c]),cap)>1-1e-10);
-    if(ring.length<12 || ring.length>1024)continue;
-    const degrees=new Map();for(const c of ring)for(const v of pair(c))degrees.set(v,(degrees.get(v)||0)+1);
-    if(degrees.size!==ring.length || [...degrees.values()].some(d=>d!==2))continue;
-    const points=[...degrees.keys()].map(point);
-    const center=[0,1,2].map(axis=>points.reduce((sum,p)=>sum+p[axis],0)/points.length);
-    const radii=points.map(p=>Math.hypot(...sub(p,center))), radius=radii.reduce((a,b)=>a+b,0)/radii.length;
-    const lengths=ring.map(c=>{const [a,b]=pair(c);return Math.hypot(...sub(point(a),point(b)));});
-    const side=lengths.reduce((a,b)=>a+b,0)/lengths.length;
-    const extent=Math.max(...points.flatMap(p=>p.map((v,i)=>Math.abs(v-center[i]))));
-    const tolerance=Math.max(1e-6,extent*5e-7);
-    if(radius<=tolerance || side<=tolerance || Math.max(...radii)-Math.min(...radii)>4*tolerance ||
-       Math.max(...lengths)-Math.min(...lengths)>4*tolerance)continue;
-    const correctCap=cap.map(v=>v*orientation);
-    const capCornerFor=c=>dot(norm(c),cap)>1-1e-10 ? c : topology.twins[c];
-    const radialPair=c=>pair(capCornerFor(c)).map(v=>sub(point(v),center));
-    const turn=(a,b)=>dot(cross(a,b),cap);
-    const winding=Math.sign(turn(...radialPair(root)));
-    if(!winding)continue;
-    let swept=0;
-    const valid=ring.every(c=>{
-      const capCorner=capCornerFor(c),wallCorner=topology.twins[capCorner];
-      const wall=norm(wallCorner).map(v=>v*orientation);
-      if(Math.abs(dot(wall,correctCap))>1e-6)return false;
-      const [a,b]=pair(capCorner).map(point),ra=sub(a,center),rb=sub(b,center);
-      // Winding relative to the raw cap normal is invariant under reflection.
-      const step=turn(ra,rb);
-      if(winding*step<=0 || winding*dot(wall,ra)<=radius*.5)return false;
-      swept+=Math.atan2(step,dot(ra,rb));
-      const opposite=point(faces[3*Math.floor(wallCorner/3)+(wallCorner%3+2)%3]);
-      const delta=sub(opposite,a),depth=-dot(delta,correctCap);
-      if(depth<=tolerance)return false;
-      const projected=opposite.map((v,i)=>v+depth*correctCap[i]);
-      return Math.min(Math.hypot(...sub(projected,a)),Math.hypot(...sub(projected,b)))<=4*tolerance;
-    });
-    if(valid && Math.abs(Math.abs(swept)-2*Math.PI)<=1e-8){group=ring;break;}
-  }
-  const key='edge:'+group.reduce((a,b)=>Math.min(a,b),root),value={key,corners:group,circular:group!==line};
-  for(const item of group)mesh.edgeGroupCache.set(item,value);
-  return value;
-}
-// Transient CAD geometry stays independent of the indexed source mesh.
-function decodeCadPreview(data){
-  const decode=(encoded,Type)=>{
-    if(ArrayBuffer.isView(encoded) && encoded.constructor.name===Type.name)return encoded;
-    const bytes=atob(encoded), result=new Uint8Array(bytes.length);
-    for(let i=0;i<bytes.length;i++)result[i]=bytes.charCodeAt(i);
-    if(result.length%Type.BYTES_PER_ELEMENT)throw Error('Invalid CAD preview buffer');
-    return new Type(result.buffer);
-  };
-  const xyz=decode(data.vertices,Float32Array),faces=decode(data.faces,Uint32Array);
-  if(!xyz.length || xyz.length%3 || !faces.length || faces.length%3 ||
-     xyz.some(value=>!Number.isFinite(value)) || faces.some(index=>index>=xyz.length/3))throw Error('Invalid CAD preview mesh');
-  const normals=surfaceNormals(xyz,faces), expanded=new Float32Array(faces.length*3);
-  for(let i=0;i<faces.length;i++){
-    const v=faces[i]*3,j=i*3;expanded[j]=xyz[v];expanded[j+1]=xyz[v+1];expanded[j+2]=xyz[v+2];
-  }
-  return {xyz,faces,normals,expanded};
-}
-
-function decodeFeatureEdgeMesh(data){
-  const decode=(encoded,Type)=>{
-    const bytes=atob(encoded), array=new Uint8Array(bytes.length);
-    for(let i=0;i<bytes.length;i++)array[i]=bytes.charCodeAt(i);
-    if(array.length%Type.BYTES_PER_ELEMENT)throw Error('Invalid edge preview buffer');
-    return new Type(array.buffer);
-  };
-  const xyz=decode(data.vertices,Float32Array),faces=decode(data.faces,Uint32Array);
-  if(!xyz.length || xyz.length%3 || !faces.length || faces.length%3 || faces.length/3>250000 ||
-    xyz.some(v=>!Number.isFinite(v)) || faces.some(v=>v>=xyz.length/3))throw Error('Invalid edge preview mesh');
-  const topology=surfaceTopology(xyz,faces),edges=[];
-  for(let i=0;i<faces.length;i++){
-    const twin=topology.twins[i];if(twin<0 || twin<i)continue;
-    const a=3*Math.floor(i/3),b=3*Math.floor(twin/3),n=topology.normals;
-    if(n[a]*n[b]+n[a+1]*n[b+1]+n[a+2]*n[b+2]>1-1e-8)continue;
-    edges.push(i);
-  }
-  return {xyz,faces,topology,edges,mirrored:!!data.mirrored,picks:Array.isArray(data.picks)?data.picks:[]};
-}
-function projectEdgeMesh(mesh,project){
-  const projected=new Float32Array(mesh.xyz.length);
-  for(let i=0;i<mesh.xyz.length;i+=3){
-    const p=project(mesh.xyz.subarray(i,i+3));projected[i]=p[0];projected[i+1]=p[1];projected[i+2]=p[2];
-  }
-  return projected;
-}
 // Bound the per-frame SVG payload for dense meshes while preserving full picking.
-function edgePreviewWirePath(corners,faces,p,width,height,limit=2500,minLength=1){
+function repairWirePath(corners,faces,p,width,height,limit=2500,minLength=1){
   const cells=new Set(),commands=[];
   const stride=Math.max(1,Math.ceil(corners.length/(limit*4)));
   for(let i=0;i<corners.length;i+=stride){
@@ -1036,15 +193,13 @@ function pickRepairBoundary(corners,faces,p,x,y,occluded){
 }
 
 // Larger projected triangles occupy coarser cells, keeping the index bounded
-// even when zoomed in. The same index serves proximity and visibility queries.
-function projectedEdgeIndex(p,faces,hidden=()=>false,xyz=null,sectionZ=null){
+// even when zoomed in. Contact selection uses the nearest visible depth.
+function projectedDepth(p,faces){
   const levels=[];
   const vertex=(corner)=>faces ? faces[corner]*3 : corner*3;
   for(let f=0;f<(faces?.length??p.length/3);f+=3){
-    if(hidden(f/3))continue;
     const a=vertex(f),b=vertex(f+1),c=vertex(f+2);
-    if(a===b || b===c || a===c || sectionZ!==null &&
-       Math.min(xyz[a+2],xyz[b+2],xyz[c+2])>sectionZ)continue;
+    if(a===b || b===c || a===c)continue;
     const left=Math.min(p[a],p[b],p[c]),right=Math.max(p[a],p[b],p[c]);
     const top=Math.min(p[a+1],p[b+1],p[c+1]),bottom=Math.max(p[a+1],p[b+1],p[c+1]);
     const level=Math.max(0,Math.ceil(Math.log2(Math.max(right-left,bottom-top)/32)));
@@ -1058,134 +213,22 @@ function projectedEdgeIndex(p,faces,hidden=()=>false,xyz=null,sectionZ=null){
       }
     }
   }
-  function around(x,y,radius){
-    const result=new Set();
+  return (x,y)=>{
+    let depth=-Infinity;
     levels.forEach((cells,level)=>{
       const size=32*2**level;
-      for(let i=Math.floor((x-radius)/size);i<=Math.floor((x+radius)/size);i++){
-        for(let j=Math.floor((y-radius)/size);j<=Math.floor((y+radius)/size);j++){
-          for(const f of cells.get(i+','+j)??[])result.add(f);
-        }
+      for(const f of cells.get(Math.floor(x/size)+','+Math.floor(y/size))??[]){
+        const a=vertex(f),b=vertex(f+1),c=vertex(f+2);
+        const bx=p[b]-p[a],by=p[b+1]-p[a+1],cx=p[c]-p[a],cy=p[c+1]-p[a+1],dx=x-p[a],dy=y-p[a+1];
+        const det=bx*cy-by*cx;if(Math.abs(det)<1e-9)continue;
+        const u=(dx*cy-dy*cx)/det,v=(dy*bx-dx*by)/det,w=1-u-v;
+        if(Math.min(u,v,w)<-1e-7)continue;
+        const z=w*p[a+2]+u*p[b+2]+v*p[c+2];
+        if(z>depth)depth=z;
       }
     });
-    return result;
-  }
-  function front(x,y){
-    let face=-1,depth=-Infinity;
-    for(const f of around(x,y,0)){
-      const a=vertex(f),b=vertex(f+1),c=vertex(f+2);
-      const bx=p[b]-p[a],by=p[b+1]-p[a+1],cx=p[c]-p[a],cy=p[c+1]-p[a+1],dx=x-p[a],dy=y-p[a+1];
-      const det=bx*cy-by*cx;if(Math.abs(det)<1e-9)continue;
-      const u=(dx*cy-dy*cx)/det,v=(dy*bx-dx*by)/det,w=1-u-v;
-      if(Math.min(u,v,w)<-1e-7 || sectionZ!==null && w*xyz[a+2]+u*xyz[b+2]+v*xyz[c+2]>sectionZ)continue;
-      const z=w*p[a+2]+u*p[b+2]+v*p[c+2];
-      if(z>depth){face=f/3;depth=z;}
-    }
-    return {face,depth};
-  }
-  return {around,front};
-}
-
-function modelEdgeNormalDot(topology,corner){
-  const twin=topology.twins[corner];
-  if(!(twin>=0))return 1;
-  const a=3*Math.floor(corner/3),b=3*Math.floor(twin/3),n=topology.normals;
-  return n[a]*n[b]+n[a+1]*n[b+1]+n[a+2]*n[b+2];
-}
-
-function projectedEdgeFoot(corner,x,y,p,faces){
-  const a=faces[corner]*3,b=faces[corner%3===2?corner-2:corner+1]*3;
-  const dx=p[b]-p[a],dy=p[b+1]-p[a+1],length=dx*dx+dy*dy;
-  if(length<1e-12)return null;
-  const t=Math.max(0,Math.min(1,((x-p[a])*dx+(y-p[a+1])*dy)/length));
-  const px=p[a]+t*dx,py=p[a+1]+t*dy,z=p[a+2]+t*(p[b+2]-p[a+2]);
-  return {x:px,y:py,z,distance:Math.hypot(x-px,y-py),a,b,t};
-}
-
-function pickProjectedEdgeMesh(mesh,p,x,y,options={}){
-  const {faces,topology}=mesh;
-  const threshold=12;
-  if(!options.index && mesh.edgePickProjection!==p){
-    mesh.edgePickProjection=p;
-    mesh.edgePickIndex=projectedEdgeIndex(p,faces);
-  }
-  const index=options.index??mesh.edgePickIndex;
-  const selectable=options.selectable??(()=>true);
-  const externalDepth=options.externalDepth??(()=>-Infinity);
-  const hit=index.front(x,y);
-  if(hit.face>=0 && !selectable(hit.face) || externalDepth(x,y)>hit.depth+1e-5)return null;
-  const visible=foot=>{
-    const depth=Math.max(index.front(foot.x,foot.y).depth,externalDepth(foot.x,foot.y));
-    if(depth>foot.z+Math.max(1e-5,Math.abs(foot.z)*2e-7))return false;
-    return !options.clipped || !options.clipped(foot);
+    return depth;
   };
-  let local=null;
-  if(hit.face>=0){
-    nearestModelEdge(hit.face,x,y,p,faces,topology,threshold,(corner,foot)=>{
-      if(!visible(foot))return false;
-      local={corner,foot};
-      return true;
-    });
-  }
-  // Nearby triangles can contain a visible rim even when the pointer lies
-  // outside the silhouette or over another facet of the same cylinder.
-  let rim=null;
-  const seen=new Set();
-  for(const start of index.around(x,y,threshold)){
-    if(!selectable(start/3))continue;
-    for(let edge=0;edge<3;edge++){
-      const corner=start+edge,twin=topology.twins[corner];
-      if(!(twin>=0) || !selectable(Math.floor(twin/3)) ||
-         Math.abs(modelEdgeNormalDot(topology,corner))>1e-6)continue;
-      const root=Math.min(corner,twin);
-      if(seen.has(root))continue;
-      seen.add(root);
-      const foot=projectedEdgeFoot(corner,x,y,p,faces);
-      if(!foot || foot.distance>threshold || rim &&
-         (foot.distance>rim.foot.distance+1e-6 || Math.abs(foot.distance-rim.foot.distance)<=1e-6 && foot.z<=rim.foot.z))continue;
-      const group=modelEdgeGroup(mesh,start/3,edge);
-      if(group?.circular && visible(foot))rim={corner,foot,group};
-    }
-  }
-  // Suppress a shallow facet seam when its adjacent circular rim is in reach.
-  const chosen=rim && (!local || modelEdgeNormalDot(topology,local.corner)>.85 ||
-    rim.foot.distance<=local.foot.distance+4) ? rim : local;
-  if(!chosen)return null;
-  const face=Math.floor(chosen.corner/3),edge=chosen.corner%3;
-  return {face,edge,key:(chosen.group??modelEdgeGroup(mesh,face,edge))?.key};
-}
-
-function nearestModelEdge(face,x,y,p,faces,topology,threshold=12,accept=()=>true){
-  let best=null,distance=threshold;
-  for(let edge=0;edge<3;edge++){
-    const corner=face*3+edge;
-    if(modelEdgeNormalDot(topology,corner)>1-1e-8)continue;
-    const foot=projectedEdgeFoot(corner,x,y,p,faces);
-    if(foot && foot.distance<=distance && accept(corner,foot)){
-      distance=foot.distance;
-      best=edge;
-    }
-  }
-  return best;
-}
-
-// Distances to the infinite XY lines through the two selected real edges.
-function sceneHoleEdgeDimensions(center, marks, token, project){
-  if(!Array.isArray(center) || center.length!==3 || !center.every(Number.isFinite) || !Array.isArray(marks))return [];
-  const result=[];
-  for(const mark of marks){
-    if(!mark || mark.token!==token || ![0,1].includes(mark.slot) || !Array.isArray(mark.points) || mark.points.length!==2 ||
-       mark.points.some(p=>!Array.isArray(p) || p.length<2 || !p.slice(0,2).every(Number.isFinite)))continue;
-    const [a,b]=mark.points,dx=b[0]-a[0],dy=b[1]-a[1],length2=dx*dx+dy*dy;
-    if(length2<1e-20)continue;
-    const t=((center[0]-a[0])*dx+(center[1]-a[1])*dy)/length2;
-    const foot=[a[0]+t*dx,a[1]+t*dy,center[2]];
-    const distance=Math.hypot(center[0]-foot[0],center[1]-foot[1]);
-    const start=project(center).slice(0,2),end=project(foot).slice(0,2);
-    const dim=eskdDimension(start,end,distance);
-    if(dim)result.push(dim);
-  }
-  return result;
 }
 
 function sceneMeasure(kind, first, second){
@@ -1451,7 +494,7 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
   let viewWidth=1,viewHeight=1,pixelX=1,pixelY=1;
   let resinRGB=[156,214,212], resinOpacity=1;
   let modelNormals,modelCavity,editNormals=null;
-  let sourceMesh=null,hollowMesh=null,renderSupport=null,edgeHover=null;
+  let sourceMesh=null,hollowMesh=null,renderSupport=null;
   let supportRegion=null,pickingSupportRegion=false,linkOverlay=[],symmetryOverlay=[],selectedStem=-1;
   let cavityCancel=null,cavityFallback=null,cavityGeneration=0, pendingShading=null;
   function cancelCavity(){
@@ -1482,36 +525,13 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
   const drainPlug=document.getElementById('drainPlug');
   let textureSpotMark=null;
   const measureFormat=new Intl.NumberFormat('ru',{maximumFractionDigits:3});
-  let sketchDimensionLabels=[], sketchRevision=0, angleHover=null, distanceHover=null;
-  let measureHits=[],measurement=null,modelDimensions=null,featurePreview=null,sketchGhost=null,sketchCursor=null,edgeFeaturePreview=null,cadPreview=null;
+  let measureHits=[],measurement=null;
   const scaleBar=document.getElementById('sceneScale');
   const isoButton=document.getElementById('iso'), bottomButton=document.getElementById('under');
   let lastView;
   const scaleLabel=new Intl.NumberFormat('ru',{maximumSignificantDigits:2});
   let repairEdges=[], islandFrame=null, overhangs=false;
   let sectionZ=null,sectionFloor=null,sectionPaths=null;
-  const constructionPlaneOutlines=new WeakMap();
-  function datumPaths(){
-    if(typeof workspacePage==='undefined' || workspacePage!=='modelingTab' || !modelXYZ ||
-       selectedParts.size!==1 || cadPreview || featurePreview || window.modelingEdge?.picking)return [];
-    const part=parts.find(p=>selectedParts.has(p.id));
-    if(!part?.features || part.hidden)return [];
-    if(!constructionPlaneOutlines.has(part)){
-      const outlines=[], size=Math.max(12,Math.min(80,Math.max(...part.baseSize)*.65));
-      const tip=part.featureTip ?? part.features.length-1;
-      for(const feature of part.features.slice(0,tip+1)){
-        if(feature.operation!=='tangentPlane')continue;
-        const geometry=featurePreviewGeometry({stage:'sketch',part,feature:{plane:'face',frame:feature.frame,
-          shape:'rectangle',width:size,height:size,u:0,v:0,offset:0}});
-        if(geometry)outlines.push(geometry.rings[0].base);
-      }
-      constructionPlaneOutlines.set(part,outlines);
-    }
-    return constructionPlaneOutlines.get(part).map(corners=>{
-      const path=corners.map((p,i)=>(i?'L':'M')+worldProject(p).slice(0,2).map(v=>v.toFixed(2)).join(' ')).join('')+'Z';
-      return {path,color:'#99c8dc',width:1,fill:.10};
-    });
-  }
   function drawSection(ctx){
     if(!sectionPaths){
       sectionPaths=[meshSectionPath(xyz,faces,0,modelFaces.length,sectionZ)];
@@ -1572,13 +592,13 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     const triangle=repairViewport ? window.geometryDiagnostics?.triangleDraft : null;
     if(sectionZ===null && sourceMesh && triangle?.corners.length){
       const indices=sourceMesh.faces,p=projectedVertices();
-      const open=edgePreviewWirePath(triangle.corners,indices,p,viewWidth,viewHeight);
+      const open=repairWirePath(triangle.corners,indices,p,viewWidth,viewHeight);
       if(open)groups.push({path:open,color:'#ff9947',outline:'#582100',width:2});
       if(triangle.vertices){
         const path='M'+triangle.vertices.map(i=>pathPoint(vertex(triangle.part.vertex+i))).join('L')+'Z';
         groups.push({path,color:'#5ddfff',fill:.38,outline:'#10343d',width:2});
       }
-      const chosen=edgePreviewWirePath(triangle.chosen,indices,p,viewWidth,viewHeight);
+      const chosen=repairWirePath(triangle.chosen,indices,p,viewWidth,viewHeight);
       if(chosen)groups.push({path:chosen,color:'#5ddfff',outline:'#10343d',width:3});
     }
     return groups;
@@ -1657,10 +677,10 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     }
     return paths;
   }
-  function drawSceneOverlay(w,h,measure,paths,dimensions,faceMask){
+  function drawSceneOverlay(w,h,measure,paths,faceMask){
     if(!overlay)return;
     const cut=sectionZ!==null && zAxis[2]>0;
-    overlay.hidden=!faceMask && !paths.length && (!modelXYZ || (!islandFrame && !cut && !measure && !dimensions.length));
+    overlay.hidden=!faceMask && !paths.length && (!modelXYZ || (!islandFrame && !cut && !measure));
     if(overlay.hidden)return;
     const width=Math.round(w*pixelX),height=Math.round(h*pixelY);
     if(overlay.width!==width || overlay.height!==height){overlay.width=width;overlay.height=height;}
@@ -1672,7 +692,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
       ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(faceMask,0,0,w,h);ctx.restore();
     }
     if(measure)drawMeasurement(ctx,measure);
-    if(dimensions.length)drawDimensions(ctx,dimensions);
     for(const group of paths)drawOverlayPath(ctx,group);
     if(sectionZ!==null)return;
     if(islandFrame){
@@ -1689,41 +708,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
       ctx.lineWidth=4;ctx.strokeStyle='#19363d';ctx.stroke();
       ctx.lineWidth=2;ctx.strokeStyle='#5ddfff';ctx.stroke();
     }
-  }
-  function drawDimensions(ctx,dimensions){
-    ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
-    for(const item of dimensions){
-      const {start,end,tick,extensions,label,text}=item;
-      if(item.lines){
-        const dark=document.documentElement.dataset.appearance==='dark';
-        const color=dark?'#f4f4f4':'#222428', halo=dark?'#222428':'#ffffff';
-        ctx.beginPath();
-        for(const [from,to] of item.lines){ctx.moveTo(...from);ctx.lineTo(...to);}
-        ctx.strokeStyle=halo;ctx.lineWidth=3;ctx.stroke();
-        ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();
-        for(const triangle of item.arrows||[]){
-          if(triangle.length!==3)continue;
-          ctx.beginPath();ctx.moveTo(...triangle[0]);ctx.lineTo(...triangle[1]);ctx.lineTo(...triangle[2]);ctx.closePath();
-          ctx.strokeStyle=halo;ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=color;ctx.fill();
-        }
-        ctx.save();ctx.translate(...label);ctx.rotate(item.angle||0);
-        ctx.font='12px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-        ctx.strokeStyle=halo;ctx.lineWidth=2;ctx.strokeText(text,0,0);ctx.fillStyle=color;ctx.fillText(text,0,0);
-        ctx.restore();continue;
-      }
-      ctx.beginPath();
-      for(const [from,to] of extensions){ctx.moveTo(...from);ctx.lineTo(...to);}
-      ctx.strokeStyle='rgba(23,52,78,.65)';ctx.lineWidth=3;ctx.stroke();
-      ctx.strokeStyle='rgba(217,243,255,.7)';ctx.lineWidth=1;ctx.stroke();
-      ctx.beginPath();ctx.moveTo(...start);ctx.lineTo(...end);
-      for(const point of [start,end]){ctx.moveTo(point[0]-tick[0],point[1]-tick[1]);ctx.lineTo(point[0]+tick[0],point[1]+tick[1]);}
-      ctx.strokeStyle='#17344e';ctx.lineWidth=5;ctx.stroke();
-      ctx.strokeStyle='#d9f3ff';ctx.lineWidth=2;ctx.stroke();
-      ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.lineWidth=4;ctx.strokeStyle='#17344e';ctx.strokeText(text,...label);
-      ctx.fillStyle='#fff';ctx.fillText(text,...label);
-    }
-    ctx.restore();
   }
   function projectedMeasurement(){
     if(!modelXYZ || !measureHits.length || !tableTools?.measuring?.())return null;
@@ -1913,8 +897,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     const vb=gl.createBuffer(), nb=gl.createBuffer(), mb=gl.createBuffer(), ib=gl.createBuffer();
     const contactBuffer=gl.createBuffer();
     const contactNormals=gl.createBuffer();
-    const cadVertices=gl.createBuffer(),cadNormals=gl.createBuffer();
-    let uploadedCad=null;
     let indexed=false;
     gl.enableVertexAttribArray(position);gl.enable(gl.DEPTH_TEST);
     function bind(buffer){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.vertexAttribPointer(position,3,gl.FLOAT,false,0,0);}
@@ -2027,12 +1009,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
           gl.bufferData(gl.ARRAY_BUFFER,normals,gl.STATIC_DRAW);
         }
       },
-      setCad(mesh){
-        uploadedCad=mesh;
-        bind(cadVertices);gl.bufferData(gl.ARRAY_BUFFER,mesh?.expanded ?? 0,gl.STATIC_DRAW);
-        gl.bindBuffer(gl.ARRAY_BUFFER,cadNormals);
-        gl.bufferData(gl.ARRAY_BUFFER,mesh ? packedNormals(mesh.normals) : 0,gl.STATIC_DRAW);
-      },
       setCavity(){
         // Only indexed draws merge corners by their field values.
         if(indexed)this.set();else uploadCavity(modelCavity);
@@ -2046,7 +1022,7 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
         if(gl.gtk!==true){
           gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);if(plate)gl.clearColor(0,0,0,0);else gl.clearColor(.105,.146,.155,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
         }
-        if(!faces && !uploadedWorld && !uploadedCad)return;
+        if(!faces && !uploadedWorld)return;
         const extra=uploadedWorld ? world.extent+worldCeiling : 0;
         const depth=projectionDepth(extra);
         const m=[];for(let i=0;i<3;i++)m.push(xAxis[i]*sx,yAxis[i]*sy,-zAxis[i]/depth);
@@ -2062,20 +1038,7 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
           gl.drawArrays(gl.TRIANGLES,0,uploadedWorld.xyz.length/3);
           if(faces)bind(vb);
         }
-        const drawCad=()=>{
-          if(!uploadedCad)return;
-          gl.uniform1i(markerFlag,0);gl.uniform1i(supportFlag,0);gl.uniform1i(dim,0);
-          gl.uniform1f(cutterFlag,0);gl.uniform1i(overhangFlag,0);
-          gl.uniform1f(sectionTop,sectionZ ?? 3.4e38);gl.uniform1f(opacity,1);
-          gl.uniform3f(center,camera[0],camera[1],centerZ+camera[2]);
-          gl.uniform3f(material,resinRGB[0]/255,resinRGB[1]/255,resinRGB[2]/255);
-          lighting(null);bind(cadVertices);
-          gl.bindBuffer(gl.ARRAY_BUFFER,cadNormals);gl.enableVertexAttribArray(normal);
-          gl.vertexAttribPointer(normal,3,gl.SHORT,true,0,0);
-          gl.disableVertexAttribArray(cavity);gl.vertexAttrib3f(cavity,0,0,0);
-          gl.drawArrays(gl.TRIANGLES,0,uploadedCad.faces.length);
-        };
-        if(!faces){drawCad();return;}
+        if(!faces)return;
         gl.uniform1f(sectionTop,sectionZ ?? 3.4e38);
         gl.uniform1i(overhangFlag,overhangs?1:0);
         gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.enableVertexAttribArray(normal);gl.vertexAttribPointer(normal,3,gl.SHORT,true,0,0);
@@ -2127,7 +1090,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
         if(translucent){gl.disable(gl.BLEND);gl.depthFunc(gl.LESS);}
         gl.disableVertexAttribArray(cavity);gl.vertexAttrib3f(cavity,0,0,0);
         if(showSupports && !translucent)drawSupports();
-        drawCad();
         if(!editing && uploadedContacts?.length){
           bind(contactBuffer);
           gl.bindBuffer(gl.ARRAY_BUFFER,contactNormals);gl.enableVertexAttribArray(normal);
@@ -2165,7 +1127,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     canvas.addEventListener('webglcontextrestored',()=>{
       gpu=createGpu(context);
       if(faces)gpu.set();
-      if(cadPreview)gpu.setCad(cadPreview);
       redraw();
     });
     gpu=createGpu(context);
@@ -2177,7 +1138,7 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
       if(!nativeScene)return;
       nativeScene=null;shadow=null;gpu=null;document.documentElement.classList.remove('native-scene');
       context=webContext();ctx=context?null:canvas.getContext('2d');
-      startWebGpu();if(faces && gpu)gpu.set();if(cadPreview && gpu)gpu.setCad(cadPreview);redraw();
+      startWebGpu();if(faces && gpu)gpu.set();redraw();
     };
   }else startWebGpu();
   function vertex(i){return xyz.subarray(i*3,i*3+3);}
@@ -2480,26 +1441,7 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     return true;
   }
   function software(){
-    if(typeof cadPreview==='undefined' || !cadPreview){softwareRender(xyz,faces,modelFaces,modelNormals,modelCavity);return;}
-    let cached=cadPreview.cpu;
-    if(!cached || cached.sourceXYZ!==xyz || cached.sourceFaces!==faces || cached.sourceNormals!==modelNormals || cached.sourceCavity!==modelCavity){
-      if(!faces){
-        cached={sourceXYZ:xyz,sourceFaces:faces,sourceNormals:modelNormals,sourceCavity:modelCavity,
-          xyz:cadPreview.xyz,faces:cadPreview.faces,modelFaces:cadPreview.faces,normals:cadPreview.normals,cavity:null};
-      }else{
-        const combined=appendRenderMesh(xyz,modelFaces,cadPreview.xyz,cadPreview.faces);
-        const allFaces=new Uint32Array(combined.faces.length+faces.length-modelFaces.length);
-        allFaces.set(combined.faces);allFaces.set(faces.subarray(modelFaces.length),combined.faces.length);
-        const normals=new Float32Array(modelNormals.length+cadPreview.normals.length);
-        normals.set(modelNormals);normals.set(cadPreview.normals,modelNormals.length);
-        const cavity=modelCavity ? new Float32Array(normals.length) : null;
-        if(cavity)cavity.set(modelCavity);
-        cached={sourceXYZ:xyz,sourceFaces:faces,sourceNormals:modelNormals,sourceCavity:modelCavity,
-          xyz:combined.xyz,faces:allFaces,modelFaces:combined.faces,normals,cavity};
-      }
-      cadPreview.cpu=cached;
-    }
-    softwareRender(cached.xyz,cached.faces,cached.modelFaces,cached.normals,cached.cavity);
+    softwareRender(xyz,faces,modelFaces,modelNormals,modelCavity);
   }
   function drawSoftwareSupportContacts({data,width,height},depth){
     if(editing || !renderSupportContacts?.length)return;
@@ -2539,8 +1481,7 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     img.data.fill(0);depth.fill(-Infinity);
     if(world.mesh)world.raster(img,depth,worldProject,pixelX,pixelY);
     if(!faces){ctx.putImageData(img,0,0);return;}
-    const p=typeof cadPreview!=='undefined' && cadPreview ? projectMesh(xyz,new Float32Array(xyz.length),canvas.width,canvas.height,
-      camera[0],camera[1],centerZ+camera[2]) : projectedVertices(true);
+    const p=projectedVertices(true);
     const basis=lightBasis(null),edited=editNormals?lightBasis(editNormals):basis;
     const tableLight=tableLightDirection(),tableHalf=resinTableHalf(tableLight);
     const viewNormals=new Float64Array(9);
@@ -2742,7 +1683,7 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
         top:plane(floor,1,x,y),base:plane(floor-1.6,1,x,y)}));
       nativeScene.begin({neighbors,top:plane(floor),base:plane(floor-1.6),size:bed,eye:zAxis,footprint,
         underlay:zAxis[2]>.015?plane(floor-3,1.35,1.5,1):null,
-        light:document.documentElement.dataset.appearance==='light',grid:document.documentElement.dataset.bedGrid!=='off'},rect,!faces && !world.mesh && !cadPreview);
+        light:document.documentElement.dataset.appearance==='light',grid:document.documentElement.dataset.bedGrid!=='off'},rect,!faces && !world.mesh);
     }else if(plate){
       if(plate.width!==width||plate.height!==height){plate.width=width;plate.height=height;}
       drawLiquidBed(plate,p=>project([p[0]-offset[0],p[1]-offset[1],p[2]]),[xAxis,yAxis,zAxis],bed,floor,sx*w/2,
@@ -2762,127 +1703,14 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     if(gpu)gpu.draw();else if(ctx)software();
     nativeScene?.present();
     const measure=projectedMeasurement();
-    sketchDimensionLabels=[];
-    const dimensions=modelDimensions && modelXYZ ? sceneDimensions(modelDimensions,worldProject,w,h) : [];
-    if(modelXYZ && window.holeEdgePicker?.center){
-      const original=window.holeEdgePicker.center;
-      const center=cadPreview?.cutterXY ? [...cadPreview.cutterXY,original[2]] : original;
-      dimensions.push(...sceneHoleEdgeDimensions(center,window.holeEdgePicker.marks,token,worldProject));
-    }
     const brush=faceSelectionTool(), repairSelection=window.geometryDiagnostics?.brushSelection;
     if((repairStroke && !sameRepairContext(repairStroke,brush)) ||
        (repairPolygon && !sameRepairContext(repairPolygon,brush)))cancelRepair();
     if(!brush && !repairSelection){faceIdMap=null;faceMask=null;}
     const repairMask=paintShellSelection(window.geometryDiagnostics?.shellFaces)??paintRepairSelection(repairSelection);
     drawBrowserRepairOutline(brush);
-    const paths=meshDiagnostics().concat(supportOverlayPaths(),surfaceMarkPaths(),contactBatchPaths(),datumPaths());
-    if(featurePreview && (!cadPreview || featurePreview.stage==='sketch')){
-      const shape=featurePreview.geometry;
-      if(featurePreview.stage==='sketch' && shape.gridStep){
-        const grid=sketchGridPath(shape,worldProject,w,h);
-        if(grid)paths.push(grid);
-      }
-      let displayed=shape;
-      if(sketchGhost && shape.polygon){
-        const {contour,index,point}=sketchGhost;
-        const rings=shape.rings.slice(), ring=rings[contour];
-        if(shape.constraints.length){
-          const curves=rings.map(r=>r.curve);
-          const movingRadius=ring.curve.kind==='circle' && index===1;
-          if(movingRadius)curves[contour]={...ring.curve,radius:Math.hypot(point[0]-ring.curve.center[0],point[1]-ring.curve.center[1])};
-          const result=sketchSolveConstraints(curves,shape.constraints,movingRadius ? null : {contour,vertex:index,point});
-          if(result.curves)result.curves.forEach((curve,i)=>{
-            rings[i]={...rings[i],curve,base:sketchCurveRing(curve,rings[i].closed).map(shape.atPlane),
-              handles:sketchCurveHandles(curve).map(shape.atPlane)};
-          });
-        }else if(ring.curve){
-          const curve={...ring.curve};
-          if(curve.kind==='circle'){
-            if(index===0)curve.center=point;
-            else curve.radius=Math.hypot(point[0]-curve.center[0],point[1]-curve.center[1]);
-          }else{
-            curve.points=curve.points.slice();
-            curve.points[index]=point;
-          }
-          rings[contour]={...ring,curve,base:sketchCurveRing(curve,ring.closed).map(shape.atPlane),
-            handles:sketchCurveHandles(curve).map(shape.atPlane)};
-        }else{
-          const base=ring.base.slice();
-          base[index]=shape.atPlane(point);
-          const uvHandles=ring.uvHandles.slice();
-          uvHandles[index]=point;
-          rings[contour]={...ring,base,handles:base,uvHandles};
-        }
-        displayed={...shape,rings,activeContour:contour,selected:index};
-      }
-      paths.push(...featurePreviewPaths(displayed,worldProject));
-      for(const ref of [...displayed.anglePicks,angleHover]){
-        if(!ref)continue;
-        const ring=displayed.rings[ref.contour], index=ref.vertex;
-        if(!ring?.handles[index])continue;
-        const a=worldProject(ring.handles[index]), b=worldProject(ring.handles[(index+1)%ring.handles.length]);
-        paths.push({path:'M'+a[0]+' '+a[1]+'L'+b[0]+' '+b[1],color:ref===angleHover?'#b9edff':'#55ccff',
-          outline:'#193547',width:3});
-      }
-      const pickedPoints=displayed.distancePicks.slice();
-      if(distanceHover && !pickedPoints.some(ref=>ref.contour===distanceHover.contour && ref.vertex===distanceHover.vertex))
-        pickedPoints.push(distanceHover);
-      const selectedPoints=pickedPoints.flatMap(ref=>{
-        const pt=displayed.rings[ref.contour]?.handles[ref.vertex];
-        return pt ? [worldProject(pt)] : [];
-      });
-      if(selectedPoints.length===2 && displayed.distancePicking){
-        const [a,b]=selectedPoints;
-        paths.push({path:'M'+a[0]+' '+a[1]+'L'+b[0]+' '+b[1],color:'#a9ccdb',width:1});
-      }
-      for(const [x,y] of selectedPoints){
-        paths.push({path:'M'+(x-6)+' '+y+'l6 -6l6 6l-6 6Z',color:'#55ccff',outline:'#193547',width:2.5});
-      }
-      if(sketchCursor){
-        const guide=sketchGuidePath(displayed,sketchCursor,worldProject);
-        if(guide)paths.push(guide);
-      }
-      if(featurePreview.stage==='sketch'){
-        const annotations=sketchAnnotations(displayed,worldProject);
-        paths.push(...annotations.marks);
-        sketchDimensionLabels=annotations.dimensions;
-        for(const label of sketchDimensionLabels)label.edit.revision=sketchRevision;
-        dimensions.push(...sketchDimensionLabels);
-      }
-    }
-    if(!window.modelingEdge?.picking)edgeHover=null;
-    if(edgeFeaturePreview){
-      const p=projectEdgeMesh(edgeFeaturePreview,worldProject),faces=edgeFeaturePreview.faces;
-      const commands=edgePreviewWirePath(edgeFeaturePreview.edges,faces,p,w,h);
-      if(commands)paths.push({path:commands,color:'#9dd9f0',outline:'#1e3640',width:1,outlineWidth:3});
-      if(edgeHover?.mesh===edgeFeaturePreview){
-        const hovered=edgePreviewWirePath(edgeHover.group.corners,faces,p,w,h,1024,.01);
-        if(hovered)paths.push({path:hovered,color:'#fff0af',outline:'#3b2606',width:2.5,outlineWidth:5});
-      }
-      const selectedCorners=edgeFeaturePreview.picks.filter(item=>Number.isInteger(item.face) && Number.isInteger(item.edge) && item.edge>=0 && item.edge<3 && item.face>=0 && item.face*3+2<faces.length).flatMap(item=>modelEdgeGroup(edgeFeaturePreview,item.face,item.edge)?.corners??[]);
-      const selected=edgePreviewWirePath(selectedCorners,faces,p,w,h,6000,.01);
-      if(selected)paths.push({path:selected,color:'#ffe080',outline:'#3b2606',width:3,outlineWidth:6});
-    }
-    const modelMarks=edgeFeaturePreview?[]:(window.modelingEdge?.marks??[window.modelingEdge?.mark]);
-    const sourcePath=corner=>{
-      const a=sourceMesh.faces[corner],b=sourceMesh.faces[corner%3===2?corner-2:corner+1];
-      return 'M'+pathPoint(vertex(a))+'L'+pathPoint(vertex(b));
-    };
-    if(!edgeFeaturePreview && edgeHover?.mesh===sourceMesh){
-      paths.push({path:edgeHover.group.corners.map(sourcePath).join(''),color:'#fff0af',outline:'#3b2606',width:2.5,outlineWidth:5});
-    }
-    const marked=[];
-    for(const edgeMark of modelMarks){
-      if(!edgeMark || edgeMark.token!==token || !sourceMesh || edgeMark.face<0 || edgeMark.face*3+2>=sourceMesh.faces.length)continue;
-      for(const corner of modelEdgeGroup(sourceMesh,edgeMark.face,edgeMark.edge)?.corners??[])marked.push(sourcePath(corner));
-    }
-    if(marked.length)paths.push({path:marked.join(''),color:'#ffe080',outline:'#3b2606',width:3,outlineWidth:6});
-    for(const edgeMark of window.holeEdgePicker?.marks??[]){
-      if(!edgeMark || edgeMark.token!==token || !sourceMesh || edgeMark.face<0 || edgeMark.face*3+2>=sourceMesh.faces.length)continue;
-      const a=sourceMesh.faces[edgeMark.face*3+edgeMark.edge],b=sourceMesh.faces[edgeMark.face*3+(edgeMark.edge+1)%3];
-      paths.push({path:'M'+pathPoint(vertex(a))+'L'+pathPoint(vertex(b)),color:edgeMark.slot===1?'#a5e2ff':'#ffe080',outline:'#3b2606',width:3,outlineWidth:6});
-    }
-    drawSceneOverlay(w,h,inputChannel?null:measure,inputChannel?[]:paths,inputChannel?[]:dimensions,repairMask);
+    const paths=meshDiagnostics().concat(supportOverlayPaths(),surfaceMarkPaths(),contactBatchPaths());
+    drawSceneOverlay(w,h,inputChannel?null:measure,inputChannel?[]:paths,repairMask);
     const plateLabels=[];
     if(world.beds.length>1)for(const {i,at,name} of world.beds){
       const corners=world.corners(at,worldProject);
@@ -2909,11 +1737,10 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
       inputChannel.postMessage(JSON.stringify(rect.width && rect.height ? {
         token:token??null,tool:tableTools?.name??'orbit',page:[innerWidth,innerHeight],
         rect:[rect.left,rect.top,w,h],cube:bounds(cube),axes:[xAxis,yAxis,zAxis],
-        sketchEditing:!!sketchInput(),sketchAnglePicking:!!window.sketchAnglePick?.active,sketchDistancePicking:!!window.sketchDistancePick?.active,sketchGuide:needsSketchGuide(),ruler,measure,dimensions,paths,plateLabels,selection:tableTools?.selectionRect??null,
+        ruler,measure,paths,plateLabels,selection:tableTools?.selectionRect??null,
         faceSelection:brush?[brush.mode,brush.radius,repairInputEpoch]:null,contactBatch:!!contactBoxAvailable(),
         contactShape:contactSelectionShape,contactEpoch:currentContactEpoch(),
         trianglePicking:repairViewport && !!window.geometryDiagnostics?.trianglePicking,
-        edgePicking:!!window.modelingEdge?.picking,
         through:bounds(document.getElementById('lowestFace')),shapes:shapes||[],
         dark:document.documentElement.dataset.appearance==='dark',enabled:!canvas.closest('fieldset:disabled')
       }:null));
@@ -2957,14 +1784,14 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     const pose=[xyz,faces,world.mesh,viewWidth,viewHeight,sx,sy,az,polar,...camera,centerZ,...offset,floor];
     if(contactDepthScene && pose.every((value,i)=>value===contactDepthScene.pose[i]))return contactDepthScene.front;
     const vertices=projectMesh(xyz,new Float32Array(xyz.length),viewWidth,viewHeight,camera[0],camera[1],centerZ+camera[2]);
-    const index=projectedEdgeIndex(vertices,faces);
+    const index=projectedDepth(vertices,faces);
     let neighbors=null;
     if(world.mesh){
       const {xyz:mesh}=world.mesh;
-      neighbors=projectedEdgeIndex(projectMesh(mesh,new Float32Array(mesh.length),viewWidth,viewHeight,
+      neighbors=projectedDepth(projectMesh(mesh,new Float32Array(mesh.length),viewWidth,viewHeight,
         camera[0]+offset[0],camera[1]+offset[1],centerZ+camera[2]-floor),null);
     }
-    const front=(x,y)=>Math.max(index.front(x,y).depth,neighbors?.front(x,y).depth??-Infinity);
+    const front=neighbors ? (x,y)=>Math.max(index(x,y),neighbors(x,y)) : index;
     contactDepthScene={pose,front};
     return front;
   }
@@ -2987,69 +1814,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
       const index=iy*width+ix;
       return ids[index]!==Math.floor(corner/3) && depth[index]>z+tolerance;
     });
-  }
-  let edgePickScene=null;
-  function edgePickingScene(preview=null){
-    const floor=worldFloor();
-    const pose=[sourceMesh,xyz,preview,hiddenFaces,world.mesh,viewWidth,viewHeight,sx,sy,az,polar,
-      ...camera,centerZ,sectionZ,...offset,floor];
-    if(edgePickScene && pose.every((v,i)=>v===edgePickScene.pose[i]))return edgePickScene;
-    const source=projectMesh(xyz,new Float32Array(xyz.length),viewWidth,viewHeight,
-      camera[0],camera[1],centerZ+camera[2]);
-    const replaced=preview && parts.find(part=>part.id===preview.part);
-    const sourceIndex=projectedEdgeIndex(source,sourceMesh.faces,
-      face=>faceHidden(face) || replaced && face>=replaced.first && face<replaced.end,xyz,sectionZ);
-    let neighboring=null;
-    if(world.mesh){
-      const {xyz:neighbors}=world.mesh;
-      const p=projectMesh(neighbors,new Float32Array(neighbors.length),viewWidth,viewHeight,
-        camera[0]+offset[0],camera[1]+offset[1],centerZ+camera[2]-floor);
-      neighboring=projectedEdgeIndex(p,null);
-    }
-    const p=preview ? projectEdgeMesh(preview,worldProject) : source;
-    const clip=sectionZ===null ? null : sectionZ-(preview ? floor : 0);
-    const vertices=preview ? preview.xyz : xyz;
-    const index=preview ? projectedEdgeIndex(p,preview.faces,undefined,vertices,clip) : sourceIndex;
-    const externalDepth=(x,y)=>Math.max(neighboring?.front(x,y).depth??-Infinity,
-      preview ? sourceIndex.front(x,y).depth : -Infinity);
-    const clipped=clip===null ? null : ({a,b,t})=>vertices[a+2]*(1-t)+vertices[b+2]*t>clip;
-    return edgePickScene={pose,p,index,externalDepth,clipped};
-  }
-  function thisEdge(x,y,part){
-    if(!sourceMesh || !part)return null;
-    const {p,index,externalDepth,clipped}=edgePickingScene();
-    const selectable=face=>face>=part.first && face<part.end && !faceHidden(face);
-    const hit=pickProjectedEdgeMesh(sourceMesh,p,x,y,{index,selectable,externalDepth,clipped});
-    return hit ? sourceEdge(part,hit.face-part.first,hit.edge) : null;
-  }
-  function previewEdgeAt(x,y){
-    if(!edgeFeaturePreview || !sourceMesh)return null;
-    const {p,index,externalDepth,clipped}=edgePickingScene(edgeFeaturePreview);
-    return pickProjectedEdgeMesh(edgeFeaturePreview,p,x,y,{index,externalDepth,clipped});
-  }
-  function hoverModelEdge(x,y){
-    let next=null;
-    if(x!==null && window.modelingEdge?.picking && !canvas.closest('fieldset:disabled')){
-      const mesh=edgeFeaturePreview ?? sourceMesh;
-      const hit=edgeFeaturePreview ? previewEdgeAt(x,y) : thisEdge(x,y,window.modelingEdge.target);
-      if(hit){
-        const group=modelEdgeGroup(mesh,hit.face,hit.edge);
-        if(group)next={mesh,group};
-      }
-    }
-    if(next?.mesh===edgeHover?.mesh && next?.group===edgeHover?.group)return;
-    edgeHover=next;
-    redraw();
-  }
-  function sourceEdge(part,localFace,edge){
-    const face=part.first+localFace;
-    if(!sourceMesh || face<part.first || face>=part.end || face*3+2>=sourceMesh.faces.length)return null;
-    const indices=sourceMesh.faces;
-    const points=[edge,(edge+1)%3].map(i=>{
-      const p=vertex(indices[face*3+i]);
-      return [p[0]+offset[0],p[1]+offset[1],p[2]-worldFloor()];
-    });
-    return {face,edge,points,key:modelEdgeGroup(sourceMesh,face,edge)?.key};
   }
   function rememberMarks(previousMode){beforeMarkEdit(points,drains,token,previousMode,supportLinks);}
   function sameAnchor(a,b){return a.slice(0,3).every((n,i)=>n===b[i]);}
@@ -3182,84 +1946,9 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     const right=2*dx/(rect.width*sx),up=-2*dy/(rect.height*sy);
     for(let i=0;i<3;i++)camera[i]+=right*xAxis[i]+up*yAxis[i];
   }
-  function sketchInput(){
-    return featurePreview?.stage==='sketch' && !plateLocked && !canvas.closest('fieldset:disabled') &&
-      !tableTools?.measuring?.();
-  }
-  function needsSketchGuide(){
-    const shape=featurePreview?.geometry;
-    if(!shape?.polygon || !sketchInput())return false;
-    const ring=shape.rings[shape.activeContour];
-    if(window.sketchAnglePick?.active || window.sketchDistancePick?.active)return true;
-    if(shape.drawingCurve==='rectangle' || shape.drawingCurve==='slot')return shape.toolPicks.length>0;
-    return shape.drawingCurve==='circle' ? !!shape.pending : !shape.linePaused && !ring.closed && !!ring.uvHandles.length;
-  }
-  function distancePointAt(x,y){
-    const shape=featurePreview.geometry;
-    const hit=pickSketchHandle(shape,worldProject,x,y,false,shape.distancePicks[0]);
-    return hit && {contour:hit.contour,vertex:hit.index};
-  }
-  function guideAt(x,y){
-    if(window.sketchDistancePick?.active && sketchInput()){
-      const next=x===null ? null : distancePointAt(x,y);
-      if(next?.contour!==distanceHover?.contour || next?.vertex!==distanceHover?.vertex){distanceHover=next;redraw();}
-      return;
-    }
-    if(window.sketchAnglePick?.active && sketchInput()){
-      const next=x===null ? null : pickSketchSegment(featurePreview.geometry,worldProject,x,y);
-      if(next?.contour!==angleHover?.contour || next?.vertex!==angleHover?.vertex){angleHover=next;redraw();}
-      return;
-    }
-    if(x===null || !needsSketchGuide()){
-      if(sketchCursor){sketchCursor=null;redraw();}
-      return;
-    }
-    const hit=sketchVertexAt(x,y,0);
-    sketchCursor=hit ? featurePreview.geometry.rings[hit.contour].uvHandles[hit.index] : sketchPoint(x,y);
-    redraw();
-  }
-  function sketchPoint(x,y){
-    const horizontal=(2*x/viewWidth-1)/sx, vertical=(1-2*y/viewHeight)/sy;
-    const worldCenter=[camera[0]+offset[0],camera[1]+offset[1],camera[2]+centerZ-worldFloor()];
-    const position=worldCenter.map((v,i)=>v+xAxis[i]*horizontal+yAxis[i]*vertical);
-    const geometry=featurePreview.geometry;
-    const point=featurePreviewPick(geometry,position,zAxis);
-    return point && geometry.gridStep ? window.sketchGridPoint(point,geometry.gridStep) : point;
-  }
-  function sketchVertexAt(x,y,button){
-    if(button!==0 || !sketchInput() || window.sketchAnglePick?.active || window.sketchDistancePick?.open ||
-       !featurePreview.geometry.polygon)return null;
-    return pickSketchHandle(featurePreview.geometry,worldProject,x,y);
-  }
-  function dragSketchVertex(start,x,y,end){
-    if(!sketchInput() || featurePreview!==start.sketch || !start.vertex)return;
-    const point=sketchPoint(x,y);
-    if(point && end)window.sketchPolygonAction?.({type:'move',...start.vertex,point});
-    sketchGhost=(!end && point) ? {...start.vertex,point} : null;
-    redraw();
-  }
-  function dimensionAtEvent(e){
-    if(e.target!==canvas || !sketchInput() || featurePreview?.geometry?.anglePicking ||
-       featurePreview?.geometry?.distancePicking)return null;
-    const rect=canvas.getBoundingClientRect();
-    const x=e.clientX-rect.left,y=e.clientY-rect.top;
-    for(let i=sketchDimensionLabels.length-1;i>=0;i--){
-      const item=sketchDimensionLabels[i], dx=x-item.label[0],dy=y-item.label[1];
-      const c=Math.cos(item.angle),s=Math.sin(item.angle);
-      if(Math.abs(dx*c+dy*s)<=4+item.text.length*3.75 && Math.abs(dy*c-dx*s)<=10)return item;
-      for(const [a,b] of item.hitLines ?? []){
-        const ux=b[0]-a[0],uy=b[1]-a[1],length=ux*ux+uy*uy;
-        const t=Math.max(0,Math.min(1,((x-a[0])*ux+(y-a[1])*uy)/(length||1)));
-        if(Math.hypot(x-a[0]-t*ux,y-a[1]-t*uy)<=5)return item;
-      }
-    }
-    return null;
-  }
   function startNavigation(e){
     if(!onScene(e.target) && !(e.button===1 && onEmptyBed(e.target)))return;
     if(!e.isPrimary || drag || tableTools?.dragging() || e.button<0 || e.button>2)return;
-    guideAt(null);
-    hoverModelEdge(null);
     const rect=canvas.getBoundingClientRect();
     const brush=e.button===0 && e.target===canvas && faceSelectionTool();
     const batch=e.button===0 && e.target===canvas && !brush && contactBoxAvailable();
@@ -3269,8 +1958,7 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     canvas.focus({preventScroll:true});
     canvas.setPointerCapture(e.pointerId);
     drag={id:e.pointerId,button:e.button,x:e.clientX,y:e.clientY,az,polar,moved:false,
-      repair:!!brush,contacts,noTap:batch,sketch:featurePreview,
-      vertex:contacts || featurePreview?.geometry.drawingCurve ? null : sketchVertexAt(e.clientX-rect.left,e.clientY-rect.top,e.button)};
+      repair:!!brush,contacts,noTap:batch};
     if(brush)beginRepairStroke(e.pointerId,e.clientX-rect.left,e.clientY-rect.top,brush);
     if(contacts)beginContactStroke(e.clientX-rect.left,e.clientY-rect.top,{shift:e.shiftKey,ctrl:e.ctrlKey});
     e.preventDefault();
@@ -3293,11 +1981,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(Math.hypot(dx,dy)>3)drag.moved=true;
     if(!drag.moved)return;
-    if(drag.vertex){
-      const rect=canvas.getBoundingClientRect();
-      dragSketchVertex(drag,e.clientX-rect.left,e.clientY-rect.top,false);
-      return;
-    }
     moveView(drag.button===1?'pan':'orbit',drag,e.clientX,e.clientY);
   }
   function moveView(action,start,x,y,gtkTick=false){
@@ -3321,7 +2004,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     }else redraw();
   }
   function endNavigation(){
-    if(sketchGhost){sketchGhost=null;redraw();}
     if(navigating){navigating=false;redraw();}
     const id=drag?.id,wasContactGesture=!!contactStroke || drag?.contacts;
     contactStroke=null;
@@ -3361,10 +2043,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     }
     navigate(e);
     const {moved,button,noTap}=drag;
-    if(moved && drag.vertex){
-      const rect=canvas.getBoundingClientRect();
-      dragSketchVertex(drag,e.clientX-rect.left,e.clientY-rect.top,true);
-    }
     endNavigation();
     if(!moved && !noTap && button!==1){
       const rect=canvas.getBoundingClientRect();
@@ -3377,51 +2055,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
       if(button===0)window.geometryDiagnostics.pickTriangleEdge(repairBoundaryAt(x,y,triangle));
       return;
     }
-    if(button===0 && window.sketchFacePick?.active){
-      const mode=window.sketchFacePick, hit=sourceMesh && pick(x,y);
-      const part=hit && parts.find(p=>p.first<=hit[0] && hit[0]<p.end && selectedParts.has(p.id) && !p.hidden);
-      if(!part?.cadOrigin){mode.reject('Щёлкните по выбранной детали.');return;}
-      if(sourceMesh.sketchPart!==part){
-        let low=Infinity, high=-Infinity;
-        for(const p of parts){low=Math.min(low,p.bottom);high=Math.max(high,p.bottom+p.size[2]);}
-        sourceMesh.sketchSurfaces=partSketchSurfaces(modelXYZ,sourceMesh.faces,part,[...offset,(low+high)/2]);
-        sourceMesh.sketchPart=part;
-      }
-      const frame=sourceMesh.sketchSurfaces(hit,mode.tangent);
-      if(frame)mode.accept(part,frame);
-      else mode.reject(mode.tangent ? 'Выберите боковую поверхность цилиндра.' :
-        'Для эскиза выберите плоскую грань. На цилиндре сначала создайте касательную плоскость.');
-      return;
-    }
-    if(button===0 && sketchInput()){
-      const shape=featurePreview.geometry;
-      if(window.sketchDistancePick?.open){
-        if(window.sketchDistancePick.active)window.sketchDistancePick.pick(distancePointAt(x,y));
-        return;
-      }
-      if(window.sketchAnglePick?.active){
-        window.sketchAnglePick.pick(pickSketchSegment(shape,worldProject,x,y));
-        return;
-      }
-      if(shape.polygon){
-        const hit=sketchVertexAt(x,y,button);
-        if(shape.drawingCurve){
-          const point=hit ? shape.rings[hit.contour].uvHandles[hit.index] : sketchPoint(x,y);
-          if(point)window.sketchPolygonAction?.({type:'append',contour:shape.activeContour,point});
-        }else if(hit){
-          const ring=shape.rings[hit.contour];
-          const close=hit.contour===shape.activeContour && hit.index===0 && ring.base.length>=3 && !ring.closed;
-          window.sketchPolygonAction?.({type:close?'close':'select',...hit});
-        }else if(!shape.rings[shape.activeContour].closed){
-          const point=sketchPoint(x,y);
-          if(point)window.sketchPolygonAction?.({type:'append',contour:shape.activeContour,point});
-        }
-      }else{
-        const center=sketchPoint(x,y);
-        if(center)window.setFeatureCenter?.(...center);
-      }
-      return;
-    }
     if(button===0 && world.beds.length>1 && !get('plateSelect').matches(':disabled')){
       const hit=faces && pick(x,y);
       const depth=hit?project(location(hit))[2]:-Infinity;
@@ -3431,19 +2064,7 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     const measuring=tableTools?.measuring?.() && !pickingSupportRegion;
     const pickingText=window.solidTools?.picking;
     const pickingRepair=window.geometryDiagnostics?.picking;
-    const pickingEdge=window.modelingEdge?.picking, pickingHoleEdge=window.holeEdgePicker?.picking;
-    if((!manual&&!drain&&!plate&&!pickingSupportRegion&&!measuring&&!pickingText&&!pickingRepair&&!pickingEdge&&!pickingHoleEdge)||!faces||canvas.closest('fieldset:disabled'))return;
-    if(pickingHoleEdge){
-      if(button===0){
-        const part=parts.find(p=>p.id===window.holeEdgePicker.baseId);
-        window.holeEdgePicker.pick(thisEdge(x,y,part));
-      }
-      return;
-    }
-    if(pickingEdge){
-      if(button===0)window.modelingEdge.pick(x,y);
-      return;
-    }
+    if((!manual&&!drain&&!plate&&!pickingSupportRegion&&!measuring&&!pickingText&&!pickingRepair)||!faces||canvas.closest('fieldset:disabled'))return;
     if(pickingRepair){
       if(button===0)window.geometryDiagnostics.pickFace(pick(x,y)?.[0]??-1);
       return;
@@ -3540,20 +2161,9 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     // Freeze the displayed pose before a transform or cut handle captures the pointer.
     stage.addEventListener('pointerdown',e=>{
       if(cameraMove && (onScene(e.target)||onEmptyBed(e.target)))cameraMove=null;
-      if(e.button===0 && dimensionAtEvent(e)){
-        // The first click of a double click must not place a sketch vertex or move the profile.
-        e.stopImmediatePropagation();
-      }
     },true);
     stage.addEventListener('pointerdown',startNavigation);
-    stage.addEventListener('dblclick',e=>{
-      const item=e.button===0 && dimensionAtEvent(e);
-      if(!item)return;
-      e.preventDefault();
-      window.openSketchDimension?.(item.edit,item.label);
-    });
     canvas.onpointermove=e=>{
-      if(featurePreview?.stage==='sketch')canvas.classList.toggle('over-dimension',!drag && !!dimensionAtEvent(e));
       if(drag?.id===e.pointerId)navigate(e);
       else if(contactPolygon){
         const rect=canvas.getBoundingClientRect();
@@ -3563,15 +2173,9 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
         const rect=canvas.getBoundingClientRect();
         repairHover=[e.clientX-rect.left,e.clientY-rect.top];
         drawBrowserRepairOutline();
-      }else if(needsSketchGuide()){
-        const rect=canvas.getBoundingClientRect();
-        guideAt(e.clientX-rect.left,e.clientY-rect.top);
-      }else if(window.modelingEdge?.picking){
-        const rect=canvas.getBoundingClientRect();
-        hoverModelEdge(e.clientX-rect.left,e.clientY-rect.top);
       }
     };
-    canvas.addEventListener('pointerleave',()=>{guideAt(null);hoverModelEdge(null);repairHover=contactHover=null;drawBrowserRepairOutline();});
+    canvas.addEventListener('pointerleave',()=>{repairHover=contactHover=null;drawBrowserRepairOutline();});
     stage.addEventListener('auxclick',e=>{
       if(e.button===1 && (onScene(e.target)||onEmptyBed(e.target)))e.preventDefault();
     });
@@ -3609,8 +2213,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
       }
       return;
     }
-    if(m.phase==='sketch-hover'){guideAt(m.x,m.y);return;}
-    if(m.phase==='edge-hover'){hoverModelEdge(m.x,m.y);return;}
     if(m.phase==='triangle-cancel'){window.geometryDiagnostics?.cancelTriangle();return;}
     if(m.phase==='cube'){if(!canvas.closest('fieldset:disabled'))chooseCube(m.direction);return;}
     if(m.phase==='scroll'){zoomAt(r.left+m.x,r.top+m.y,m.delta,0);return;}
@@ -3624,8 +2226,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
       clientX:r.left+m.x,clientY:r.top+m.y,target:canvas,shiftKey:m.shift,ctrlKey:m.ctrl,metaKey:m.meta};
     if(m.phase==='down'){
       if(tableTools && tableTools.name!==m.tool)return;
-      guideAt(null);
-      hoverModelEdge(null);
       nativePointer=m.id;
       const brush=m.button===0 && !m.handle && faceSelectionTool();
       cameraMove=null;
@@ -3642,9 +2242,8 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
           beginRepairStroke(m.id,m.x,m.y,brush);
         return;
       }
-      const vertex=featurePreview?.geometry.drawingCurve ? null : sketchVertexAt(m.x,m.y,m.button);
-      if(!sketchInput() || m.button!==0)tableTools?.pointer('down',e);
-      nativeCamera=tableTools?.dragging()?null:{az,polar,x:m.x,y:m.y,vertex,sketch:featurePreview};
+      tableTools?.pointer('down',e);
+      nativeCamera=tableTools?.dragging()?null:{az,polar,x:m.x,y:m.y};
     }else if(nativePointer!==m.id)return;
     else if(m.contacts){
       if(m.phase==='up')finishContactStroke(m.x,m.y,m.moved);
@@ -3652,8 +2251,7 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     else if(repairStroke?.id===m.id)moveRepairStroke(m.id,m.x,m.y,m.phase==='up',m);
     else if(tableTools?.dragging())tableTools.pointer(m.phase,e);
     else if(nativeCamera){
-      if(nativeCamera.vertex && m.action==='orbit')dragSketchVertex(nativeCamera,m.x,m.y,m.phase==='up');
-      else if(m.action==='orbit' || m.action==='pan')moveView(m.action,nativeCamera,m.x,m.y,m.phase==='move');
+      if(m.action==='orbit' || m.action==='pan')moveView(m.action,nativeCamera,m.x,m.y,m.phase==='move');
       else if(m.phase==='up' && m.action==='tap' && !(m.alt && contactBoxAvailable()))tap(m.x,m.y,m.button);
     }
     if(m.phase==='up'){nativePointer=null;nativeCamera=null;endNavigation();}
@@ -3684,14 +2282,10 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     }
   }
   function maskHiddenFaces(mesh){
-    const previewPart=edgeFeaturePreview && parts.find(p=>p.id===edgeFeaturePreview.part);
-    const replaced=cadPreview ? parts.filter(p=>cadPreview.replacedIds.includes(p.id)) : [];
-    if(hiddenFaces.length || previewPart || replaced.length){
+    if(hiddenFaces.length){
       // Keep triangle and vertex identities stable for marks, selection and transforms.
       const masked=mesh.faces.slice();
       for(const [first,end] of hiddenFaces)masked.fill(0,first*3,end*3);
-      if(previewPart)masked.fill(0,previewPart.first*3,previewPart.end*3);
-      for(const part of replaced)masked.fill(0,part.first*3,part.end*3);
       for(const [first,,start,end] of mesh.drilled??[]){
         if(faceHidden(first))masked.fill(0,sourceMesh.faces.length+start*3,sourceMesh.faces.length+end*3);
       }
@@ -3957,71 +2551,6 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
     },
     refreshView:redraw,
     gestureActive:()=>!!drag || nativePointer!==null,
-    pickModelEdge:thisEdge,sourceEdge,
-    setEdgeFeaturePreview(data){
-      edgeFeaturePreview=data ? decodeFeatureEdgeMesh(data) : null;
-      if(edgeFeaturePreview)edgeFeaturePreview.part=data.part;
-      if(sourceMesh)updateRenderMesh();else redraw();
-    },
-    pickEdgeFeaturePreview:previewEdgeAt,
-    edgeFeaturePickKey(item){
-      if(!edgeFeaturePreview || !item || !Number.isInteger(item.face) || !Number.isInteger(item.edge) ||
-         item.face<0 || item.edge<0 || item.edge>2 || item.face*3+2>=edgeFeaturePreview.faces.length)return null;
-      return modelEdgeGroup(edgeFeaturePreview,item.face,item.edge)?.key ?? null;
-    },
-    setEdgeFeaturePreviewMarks(picks){if(edgeFeaturePreview){edgeFeaturePreview.picks=Array.isArray(picks)?picks:[];redraw();}},
-    setModelDimensions(bounds){modelDimensions=bounds ? bounds.map(p=>p.slice()) : null;redraw();},
-    faceSketchPlane(){
-      if(!sketchInput())return;
-      const shape=featurePreview.geometry;
-      const [u,v,direction]=shape.axes;
-      let n=sceneCross(u,v);
-      if(sceneDot(n,direction)<0)n=n.map(value=>-value);
-      const horizontal=Math.hypot(n[0],n[1]);
-      const azimuth=horizontal>Math.hypot(...n)*1e-8 ? Math.atan2(n[1],n[0]) : Math.atan2(u[1],u[0])-Math.PI/2;
-      const vertices=shape.rings.flatMap(r=>r.base);
-      const center=vertices.length ? [0,1,2].map(i=>{
-        const values=vertices.map(p=>p[i]);
-        return (Math.min(...values)+Math.max(...values))/2;
-      }) : shape.planeOrigin;
-      moveCamera(azimuth,Math.atan2(n[2],horizontal),zoom,
-        [center[0]-offset[0],center[1]-offset[1],center[2]+worldFloor()-centerZ]);
-    },
-    setCadPreview(data){
-      if(data===null){
-        if(!cadPreview)return true;
-        const masked=cadPreview.replacedIds.length>0;
-        cadPreview=null;gpu?.setCad(null);
-        if(sourceMesh && masked)updateRenderMesh();else redraw();
-        return true;
-      }
-      if(!data || data.token!==(token??null))return false;
-      const replacedIds=data.replacedIds ?? (data.part ? [data.part] : []);
-      if(!Array.isArray(replacedIds) || new Set(replacedIds).size!==replacedIds.length ||
-         replacedIds.some(id=>typeof id!=='string' || !parts.some(p=>p.id===id && !p.hidden)))return false;
-      let mesh;
-      try{mesh=decodeCadPreview(data);}catch(_){return false;}
-      const changed=JSON.stringify(cadPreview?.replacedIds ?? [])!==JSON.stringify(replacedIds);
-      cadPreview={...mesh,replacedIds:replacedIds.slice(),cutterXY:data.cutterXY};gpu?.setCad(cadPreview);
-      if(sourceMesh && changed)updateRenderMesh();else redraw();
-      return true;
-    },
-    canEditSketchDimension(target){
-      return !!target && sketchInput() && target.revision===sketchRevision &&
-        sketchDimensionLabels.some(d=>d.edit.kind===target.kind && d.edit.index===target.index &&
-          d.edit.axis===target.axis && d.edit.contour===target.contour && d.edit.vertex===target.vertex);
-    },
-    setFeaturePreview(value){
-      sketchRevision++;
-      sketchDimensionLabels=[];
-      sketchGhost=sketchCursor=angleHover=distanceHover=null;
-      const geometry=value && featurePreviewGeometry(value);
-      featurePreview=geometry ? {geometry,stage:value.stage} : null;
-      canvas.classList.toggle('feature-preview-active',!!featurePreview);
-      canvas.classList.toggle('editing-sketch',featurePreview?.stage==='sketch');
-      if(featurePreview?.stage!=='sketch')canvas.classList.remove?.('over-dimension');
-      redraw();
-    },
     setSection(z,floor=null){
       if(sectionZ===z && sectionFloor===floor)return;
       const previous=displayedModel();
@@ -4075,7 +2604,7 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
       }
       moveCamera(-1.23,.83,faces?Math.min(1.25,2*radius/Math.hypot(...bed)):1,[-offset[0],-offset[1],0]);},
     load(v,f,t,size,saved=[],savedDrains=[],savedLinks=[]){
-      clearZoomTimer();cancelCavity();endContactEdit();hollowMesh=null;edgeFeaturePreview=null;cadPreview=null;gpu?.setCad(null);supportRegion=null;pickingSupportRegion=false;resetMeasurement();
+      clearZoomTimer();cancelCavity();endContactEdit();hollowMesh=null;supportRegion=null;pickingSupportRegion=false;resetMeasurement();
       const topology=surfaceTopology(v,f);
       modelXYZ=v;
       sourceMesh={xyz:v,faces:f,normals:surfaceNormals(v,f,topology),topology,field:null};
@@ -4114,7 +2643,7 @@ function meshEditor(canvas, changed, beforeMarkEdit, selectSupportStem) {
         savedCamera=null;
       }
     },
-    clear(){clearZoomTimer();cameraMove=null;edgeFeaturePreview=null;cadPreview=null;gpu?.setCad(null);islandFrame=null;supportRegion=null;pickingSupportRegion=false;symmetryOverlay=[];endContactEdit();cancelCavity();shadow=null;endNavigation();tableTools?.cancel();token=null;faces=xyz=modelXYZ=modelFaces=modelNormals=modelCavity=sourceMesh=hollowMesh=support=renderSupport=renderSupportContacts=projected=null;editNormals=null;editing=false;visible=false;points=[];drains=[];supportLinks=[];linkOverlay=[];resetMeasurement();redraw();},
+    clear(){clearZoomTimer();cameraMove=null;islandFrame=null;supportRegion=null;pickingSupportRegion=false;symmetryOverlay=[];endContactEdit();cancelCavity();shadow=null;endNavigation();tableTools?.cancel();token=null;faces=xyz=modelXYZ=modelFaces=modelNormals=modelCavity=sourceMesh=hollowMesh=support=renderSupport=renderSupportContacts=projected=null;editNormals=null;editing=false;visible=false;points=[];drains=[];supportLinks=[];linkOverlay=[];resetMeasurement();redraw();},
     clearDrainPreview(keepExisting=false,keepLattice=false){
       if(!hollowMesh?.live)return;
       if(keepExisting && (!hollowMesh.lattice || keepLattice) && hollowMesh.marks.every((mark,i)=>mark===drains[i]))return;

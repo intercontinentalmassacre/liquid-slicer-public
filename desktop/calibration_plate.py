@@ -26,7 +26,7 @@ def turned_part(name, profile, index, xy, settings):
 
 def calibration_parts(kind, machine, exposure, base):
     if kind == "exposure":
-        if machine.get("format", "ctb") not in ("ctb", "gktwo.ctb"):
+        if not machine.get("dual_format") and machine.get("format", "ctb") not in ("ctb", "gktwo.ctb"):
             raise ValueError("Для калибровки с несколькими дозами выберите принтер CTB.")
         if type(exposure) not in (int, float) or not 1 <= exposure * DOSE_FACTORS[0] <= exposure * DOSE_FACTORS[-1] <= 120:
             raise ValueError("Базовая экспозиция должна быть от 1,43 до 92,30 с.")

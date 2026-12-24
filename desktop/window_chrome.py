@@ -18,9 +18,6 @@ class WindowChrome:
         self.compact_preview = None
         self.header_layout = None
         self.in_preview = False
-        self.in_modeling = False
-        self.inspector_handler = None
-        self.layout_changed = None
         self.buttons = {}
         self.bar = Adw.HeaderBar()
 
@@ -31,18 +28,11 @@ class WindowChrome:
         self.sidebar.set_tooltip_text("Свернуть панель настроек")
         self.sidebar.connect("clicked", lambda _: self.activate_action("toggleSidebar"))
         self.bar.pack_start(self.sidebar)
-        self.inspector = Gtk.ToggleButton(icon_name="sidebar-show-symbolic", visible=False)
-        self.inspector.add_css_class("flat")
-        self.inspector.set_tooltip_text("Показать инспектор моделирования")
-        self.inspector.update_property([Gtk.AccessibleProperty.LABEL], ["Инспектор моделирования"])
-        self.inspector.connect("toggled", self.inspector_toggled)
-        self.bar.pack_end(self.inspector)
         self.add = self.button("refresh", "Добавить модели…", "list-add-symbolic", "Добавить модели (Ctrl+O)")
         self.bar.pack_start(self.add)
         self.pages = Adw.ToggleGroup()
         self.page_toggles = {}
         for key, title, icon in (("prepareTab", "Подготовка", "document-edit-symbolic"),
-                                 ("modelingTab", "Моделирование", "liquid-modeling-symbolic"),
                                  ("layersTab", "Слои", "view-paged-symbolic")):
             toggle, content = labelled_toggle(key, title, icon, title)
             self.pages.add(toggle)
@@ -59,8 +49,7 @@ class WindowChrome:
              ("mergeProject", "Добавить столы из проекта…", None),
              ("saveProject", "Сохранить проект", "<Primary>s"),
              ("saveProjectAs", "Сохранить проект как…", "<Primary><Shift>s"),
-             ("saveSelectionProject", "Сохранить выделение как проект…", None),
-             ("saveModelFile", "Сохранить модель как…", None)),
+             ("saveSelectionProject", "Сохранить выделение как проект…", None)),
             (("exportSupports", "Сохранить опоры модели…", None),
              ("importSupports", "Применить опоры из файла…", None)),
             (("openLayerFile", "Открыть готовую нарезку…", None),
@@ -104,10 +93,10 @@ class WindowChrome:
         self.empty_desk.append(welcome)
         message = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
         message.append(Gtk.Label(label="Стол пуст", xalign=0, css_classes=["heading"]))
-        message.append(Gtk.Label(label="Добавьте STL, OBJ, 3MF, STEP, IGES или 3DM", xalign=0, wrap=True))
+        message.append(Gtk.Label(label="Добавьте модель или откройте CTB, GOO, FDG", xalign=0, wrap=True))
         welcome.append(message)
         actions = Adw.WrapBox(child_spacing=6, line_spacing=6, valign=Gtk.Align.CENTER)
-        actions.append(Gtk.Button(label="Добавить модели…", action_name="win.open", css_classes=["suggested-action"]))
+        actions.append(Gtk.Button(label="Открыть модели или нарезку…", action_name="win.open", css_classes=["suggested-action"]))
         actions.append(Gtk.Button(label="Открыть проект…", action_name="win.openProject"))
         welcome.append(actions)
         self.menu.set_primary(True)
@@ -178,8 +167,6 @@ class WindowChrome:
         # Use the theme's font metrics so large text gets the compact layout sooner.
         em = self.bar.create_pango_layout("M").get_pixel_size()[0]
         width = self.window.get_allocated_width()
-        if self.layout_changed:
-            self.layout_changed(width)
         self.labels["refresh"].set_visible(width >= 76 * em)
         self.labels["upload"].set_visible(width >= 84 * em)
         self.labels["cancelBatch"].set_visible(width >= 51 * em)
@@ -202,26 +189,12 @@ class WindowChrome:
             self.view.evaluate_javascript("document.getElementById(" + json.dumps(key) + ").click()",
                                           -1, None, None, None, None, None)
 
-    def inspector_toggled(self, button):
-        if not self.updating and self.inspector_handler:
-            self.inspector_handler(button.get_active())
-
-    def set_inspector_state(self, visible, opened):
-        self.updating = True
-        try:
-            self.inspector.set_visible(visible)
-            self.inspector.set_active(opened)
-            self.inspector.set_tooltip_text("Скрыть инспектор моделирования" if opened else "Показать инспектор моделирования")
-        finally:
-            self.updating = False
-
     def set_controls(self, state):
         self.updating = True
         try:
             self.in_preview = state["page"] == "layersTab"
-            self.in_modeling = state["page"] == "modelingTab"
-            self.empty_desk.set_visible(state["emptyDesk"] and not self.in_preview and not self.in_modeling)
-            self.sidebar.set_visible(not self.in_preview and not self.in_modeling)
+            self.empty_desk.set_visible(state["emptyDesk"] and not self.in_preview)
+            self.sidebar.set_visible(not self.in_preview)
             self.sidebar.set_sensitive(state["toggleSidebar"])
             self.sidebar.set_active(state["sidebarExpanded"])
             self.sidebar.set_tooltip_text("Свернуть панель настроек" if state["sidebarExpanded"] else "Развернуть панель настроек")
@@ -230,9 +203,9 @@ class WindowChrome:
             for key, item in self.menu_items.items():
                 item.set_enabled(bool(state.get(key)))
             self.buttons["slice"].set_tooltip_text("Нарезать модели и сохранить " + state["format"].upper())
-            self.buttons["slice"].set_visible(not self.in_preview and not self.in_modeling and not state.get("showCancelBatch"))
-            self.buttons["cancelBatch"].set_visible(not self.in_preview and not self.in_modeling and bool(state.get("showCancelBatch")))
-            self.upload.set_visible(not self.in_modeling and bool(state.get("showUpload")))
+            self.buttons["slice"].set_visible(not self.in_preview and not state.get("showCancelBatch"))
+            self.buttons["cancelBatch"].set_visible(not self.in_preview and bool(state.get("showCancelBatch")))
+            self.upload.set_visible(bool(state.get("showUpload")))
             for key in ("slice", "upload"):
                 button = self.buttons[key]
                 primary = key == state.get("primary")
@@ -245,7 +218,7 @@ class WindowChrome:
             self.labels["refresh"].set_text("Открыть нарезку…" if self.in_preview else "Добавить модели…")
             self.open_icon.set_from_icon_name("document-open-symbolic" if self.in_preview else "list-add-symbolic")
             hint = ("Открыть CTB, GOO или FDG (Ctrl+O)" if self.in_preview
-                    else "Добавить файлы STL, OBJ, 3MF, STEP, IGES или 3DM (Ctrl+O)")
+                    else "Добавить модели или открыть нарезку CTB, GOO, FDG (Ctrl+O)")
             self.add.update_property([Gtk.AccessibleProperty.LABEL], [self.labels["refresh"].get_text()])
             self.add.set_tooltip_text(hint)
             self.add.set_sensitive(bool(state.get("openLayerFile" if self.in_preview else "refresh")))

@@ -23,7 +23,7 @@ get('runBatch').onclick=()=>{
     const job=desktopJobRequest(),prints=presetRow('prints');
     if(prints.batchScope==='active'&&job.mode==='manual'&&!job.points.length)
       throw Error('Добавьте ручные точки или выберите другой режим опор.');
-    const format=machines[job.device.model]?.format??'ctb';
+    const format=job.device.outputFormat??machines[job.device.model]?.format??'ctb';
     if(job.layerRules?.length&&!['ctb','gktwo.ctb'].includes(format))
       throw Error('Для диапазонов экспозиции и паузы выберите CTB-принтер.');
     const settings={prints,printer:desktopJobProfile('printers'),resins:presetRow('resins')};
